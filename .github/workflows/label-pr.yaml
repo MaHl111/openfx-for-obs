@@ -1,0 +1,17 @@
+name: Label Pull Request
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  label:
+    name: Label by changed files 🏷️
+    # Fork PRs only get a read-only token, so labeling would fail; skip them instead of showing a failed run.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/labeler@v5
+        with:
+          sync-labels: true

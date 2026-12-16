@@ -1,0 +1,15 @@
+name: Check Locales
+on:
+  push:
+    paths: ['data/locale/**', 'build-aux/check-locales.py']
+  pull_request:
+    paths: ['data/locale/**', 'build-aux/check-locales.py']
+permissions:
+  contents: read
+jobs:
+  check:
+    name: Check translation files 🌐
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 build-aux/check-locales.py

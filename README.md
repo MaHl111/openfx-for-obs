@@ -49,6 +49,10 @@ GitHub Actions builds Windows, macOS and Linux on every push and pull request, a
 Pushing a semver tag (e.g. `0.1.0`) builds and creates a draft GitHub release with the packages.
 macOS signing/notarization is optional and only runs when the `MACOS_*` repository secrets are set.
 
+## Translations
+
+OpenFX is translated by its users. To add or improve a language, see [Contributing translations](wiki/Contributing-Translations.md): it only takes a web browser.
+
 ## License
 
 GPL-2.0-or-later, see [LICENSE](LICENSE).

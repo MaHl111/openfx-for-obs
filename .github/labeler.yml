@@ -1,0 +1,19 @@
+# Labels for pull requests, by changed files (actions/labeler v5). Missing labels are created on first use.
+translation:
+  - changed-files:
+      - any-glob-to-any-file: data/locale/**
+shaders:
+  - changed-files:
+      - any-glob-to-any-file: data/effects/**
+filters:
+  - changed-files:
+      - any-glob-to-any-file: src/**
+build:
+  - changed-files:
+      - any-glob-to-any-file: [CMakeLists.txt, CMakePresets.json, buildspec.json, cmake/**, build-aux/**]
+ci:
+  - changed-files:
+      - any-glob-to-any-file: .github/**
+docs:
+  - changed-files:
+      - any-glob-to-any-file: ['**/*.md', wiki/**]
