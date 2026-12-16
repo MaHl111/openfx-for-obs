@@ -115,8 +115,9 @@ static void *sdf_create(obs_data_t *settings, obs_source_t *source)
 	obs_enter_graphics();
 	f->effect = ofx_load_effect("effects/sdf.effect");
 	f->src_tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
-	f->flood_tr[0] = gs_texrender_create(GS_RGBA32F, GS_ZS_NONE); /* pixel coordinates need float */
-	f->flood_tr[1] = gs_texrender_create(GS_RGBA32F, GS_ZS_NONE);
+	/* Seed offsets are whole pixels, exact in half floats: half the memory of RGBA32F. */
+	f->flood_tr[0] = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
+	f->flood_tr[1] = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
 	obs_leave_graphics();
 	sdf_update(f, settings);
 	return f;

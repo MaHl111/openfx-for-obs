@@ -74,7 +74,8 @@ static const struct lens_param {
 struct lens {
 	obs_source_t *self;
 	gs_effect_t *effect, *blur;
-	gs_texrender_t *src_tr, *blur_tr, *glow_tr;
+	gs_texrender_t *src_tr, *blur_tr, *glow_tr; /* only while glow or softness is on, see lens_render */
+	gs_texture_t *dummy;
 	float values[PARAMS];
 	float mask_type, elapsed;
 };
@@ -109,9 +110,9 @@ static void *lens_create(obs_data_t *settings, obs_source_t *source)
 	obs_enter_graphics();
 	f->effect = ofx_load_effect("effects/lens.effect");
 	f->blur = ofx_load_effect("effects/blur.effect");
-	f->src_tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
-	f->blur_tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
-	f->glow_tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+	const uint8_t black[4] = {0};
+	const uint8_t *planes[] = {black};
+	f->dummy = gs_texture_create(1, 1, GS_RGBA, 1, planes, 0);
 	obs_leave_graphics();
 	lens_update(f, settings);
 	return f;
@@ -126,6 +127,7 @@ static void lens_destroy(void *data)
 	gs_texrender_destroy(f->src_tr);
 	gs_texrender_destroy(f->blur_tr);
 	gs_texrender_destroy(f->glow_tr);
+	gs_texture_destroy(f->dummy);
 	obs_leave_graphics();
 	bfree(f);
 }
@@ -203,44 +205,8 @@ static void set_texture(gs_effect_t *e, const char *name, gs_texture_t *tex)
 		gs_effect_set_texture(param, tex);
 }
 
-static void lens_render(void *data, gs_effect_t *unused)
+static void lens_params(struct lens *f, uint32_t w, uint32_t h, gs_texture_t *blurred)
 {
-	UNUSED_PARAMETER(unused);
-	struct lens *f = data;
-	obs_source_t *target = obs_filter_get_target(f->self);
-	uint32_t w = target ? obs_source_get_base_width(target) : 0;
-	uint32_t h = target ? obs_source_get_base_height(target) : 0;
-	if (!f->effect || !w || !h) {
-		obs_source_skip_video_filter(f->self);
-		return;
-	}
-	/* Copy the source first: distortion samples away from the pixel being drawn, and glow blurs it. */
-	if (!obs_source_process_filter_begin(f->self, GS_RGBA, OBS_NO_DIRECT_RENDERING))
-		return;
-	if (!ofx_pass_begin(f->src_tr, w, h))
-		return;
-	obs_source_process_filter_end(f->self, obs_get_base_effect(OBS_EFFECT_DEFAULT), w, h);
-	ofx_pass_end(f->src_tr);
-	gs_texture_t *src = gs_texrender_get_texture(f->src_tr);
-
-	/* Blurred copy for the CRT glow or the pinhole softness (never both: different types). Without either,
-	 * the shader still needs a texture and ignores it. */
-	gs_texture_t *blurred = src;
-	float radius = f->values[P_GLOW] > 0.0f ? f->values[P_GLOW_RADIUS] : f->values[P_SOFTNESS];
-	if (radius > 0.0f && f->blur) {
-		if (!ofx_pass_begin(f->blur_tr, w, h))
-			return;
-		ofx_blur_params(f->blur, radius, false, false, 1.0f / (float)w, 0.0f);
-		ofx_draw(src, f->blur, "Horizontal", w, h);
-		ofx_pass_end(f->blur_tr);
-		if (!ofx_pass_begin(f->glow_tr, w, h))
-			return;
-		ofx_blur_params(f->blur, radius, false, false, 0.0f, 1.0f / (float)h);
-		ofx_draw(gs_texrender_get_texture(f->blur_tr), f->blur, "Vertical", w, h);
-		ofx_pass_end(f->glow_tr);
-		blurred = gs_texrender_get_texture(f->glow_tr);
-	}
-
 	gs_effect_t *e = f->effect;
 	struct vec2 size;
 	vec2_set(&size, (float)w, (float)h);
@@ -248,10 +214,66 @@ static void lens_render(void *data, gs_effect_t *unused)
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "elapsed"), f->elapsed);
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "mask_type"), f->mask_type);
 	for (size_t i = 0; i < PARAMS; i++)
-		if (i != P_GLOW_RADIUS) /* used by the blur passes above, not a lens.effect uniform */
+		if (i != P_GLOW_RADIUS) /* used by the blur passes, not a lens.effect uniform */
 			gs_effect_set_float(gs_effect_get_param_by_name(e, params[i].key), f->values[i]);
 	set_texture(e, "blur_tex", blurred);
-	ofx_draw(src, e, "Draw", w, h);
+}
+
+static gs_texrender_t *texrender(gs_texrender_t **tr)
+{
+	if (!*tr)
+		*tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+	return *tr;
+}
+
+static void lens_render(void *data, gs_effect_t *unused)
+{
+	UNUSED_PARAMETER(unused);
+	struct lens *f = data;
+	obs_source_t *target = obs_filter_get_target(f->self);
+	uint32_t w = target ? obs_source_get_base_width(target) : 0;
+	uint32_t h = target ? obs_source_get_base_height(target) : 0;
+	if (!f->effect || !f->dummy || !w || !h) {
+		obs_source_skip_video_filter(f->self);
+		return;
+	}
+	/* No direct rendering: distortion samples away from the pixel being drawn. */
+	if (!obs_source_process_filter_begin(f->self, GS_RGBA, OBS_NO_DIRECT_RENDERING))
+		return;
+
+	/* Glow (CRT) or softness (pinhole), never both: different types. */
+	float radius = f->values[P_GLOW] > 0.0f ? f->values[P_GLOW_RADIUS] : f->values[P_SOFTNESS];
+	if (radius <= 0.0f || !f->blur) {
+		/* Draw straight from libobs' copy of the source; free our textures, they're only needed for blur. */
+		gs_texrender_destroy(f->src_tr);
+		gs_texrender_destroy(f->blur_tr);
+		gs_texrender_destroy(f->glow_tr);
+		f->src_tr = f->blur_tr = f->glow_tr = NULL;
+		lens_params(f, w, h, f->dummy); /* the shader ignores blur_tex then, but it must be bound */
+		obs_source_process_filter_end(f->self, f->effect, w, h);
+		return;
+	}
+
+	/* Blur needs the source as a texture of our own: copy it, blur it, then draw the lens from the copy. */
+	if (!ofx_pass_begin(texrender(&f->src_tr), w, h))
+		return;
+	obs_source_process_filter_end(f->self, obs_get_base_effect(OBS_EFFECT_DEFAULT), w, h);
+	ofx_pass_end(f->src_tr);
+	gs_texture_t *src = gs_texrender_get_texture(f->src_tr);
+
+	if (!ofx_pass_begin(texrender(&f->blur_tr), w, h))
+		return;
+	ofx_blur_params(f->blur, radius, false, false, 1.0f / (float)w, 0.0f);
+	ofx_draw(src, f->blur, "Horizontal", w, h);
+	ofx_pass_end(f->blur_tr);
+	if (!ofx_pass_begin(texrender(&f->glow_tr), w, h))
+		return;
+	ofx_blur_params(f->blur, radius, false, false, 0.0f, 1.0f / (float)h);
+	ofx_draw(gs_texrender_get_texture(f->blur_tr), f->blur, "Vertical", w, h);
+	ofx_pass_end(f->glow_tr);
+
+	lens_params(f, w, h, gs_texrender_get_texture(f->glow_tr));
+	ofx_draw(src, f->effect, "Draw", w, h);
 }
 
 struct obs_source_info ofx_lens = {

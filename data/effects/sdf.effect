@@ -4,12 +4,14 @@
 // Layer Effects: a distance field of the source's shape (jump flooding), then every layer is a lookup in it.
 // Seed:      each pixel stores itself as an inside (alpha >= 0.5) or outside seed.
 // Flood:     one jump-flood step; after log2(range) steps every pixel knows its nearest inside pixel (rg)
-//            and its nearest outside pixel (ba). Pixel coordinates; negative = none found yet.
+//            and its nearest outside pixel (ba), stored as the offset from itself in pixels. Offsets between
+//            pixel centers are whole numbers, exact in half floats up to 2048, so RGBA16F loses nothing.
+//            NONE (or anything past HAS) = not found yet.
 // Composite: drop shadow / outer glow, outline (behind or above), source, gradient overlay, inner shadow.
 
 uniform float4x4 ViewProj;
 uniform texture2d image;      // the (padded) source
-uniform texture2d sdf;        // seeds, see above
+uniform texture2d sdf;        // seed offsets, see above
 uniform float2 size;          // texture size in pixels
 uniform float step_px;        // flood step
 uniform float4 src_rect;      // the source inside the padding: x0, y0, x1, y1 (pixels)
@@ -61,31 +63,40 @@ VertData VSDefault(VertData v_in)
 	return v_out;
 }
 
+#define NONE 32768.0
+#define HAS 16384.0
+
+// Center of the texel a point sample at q reads (clamp addressing).
+float2 texel_at(float2 q)
+{
+	return clamp(floor(q) + 0.5, float2(0.5, 0.5), size - 0.5);
+}
+
 float4 PSSeed(VertData v_in) : TARGET
 {
-	float2 p = floor(v_in.uv * size) + 0.5;
 	float a = image.SampleLevel(point_sampler, v_in.uv, 0).a;
-	return a >= 0.5 ? float4(p, -1.0, -1.0) : float4(-1.0, -1.0, p);
+	return a >= 0.5 ? float4(0.0, 0.0, NONE, NONE) : float4(NONE, NONE, 0.0, 0.0);
 }
 
 float4 PSFlood(VertData v_in) : TARGET
 {
 	float2 p = floor(v_in.uv * size) + 0.5;
-	float4 best = float4(-1.0, -1.0, -1.0, -1.0);
+	float4 best = float4(NONE, NONE, NONE, NONE);
 	float bi = 1e20;
 	float bo = 1e20;
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
-			float4 s = sdf.SampleLevel(point_sampler, (p + float2(x, y) * step_px) / size, 0);
-			float2 di = s.xy - p;
-			float2 dout = s.zw - p;
-			if (s.x >= 0.0 && dot(di, di) < bi) {
+			float2 q = texel_at(p + float2(x, y) * step_px);
+			float4 s = sdf.SampleLevel(point_sampler, q / size, 0);
+			float2 di = s.xy + (q - p); // the neighbor's seed, as an offset from p
+			float2 dout = s.zw + (q - p);
+			if (abs(s.x) < HAS && dot(di, di) < bi) {
 				bi = dot(di, di);
-				best.xy = s.xy;
+				best.xy = di;
 			}
-			if (s.z >= 0.0 && dot(dout, dout) < bo) {
+			if (abs(s.z) < HAS && dot(dout, dout) < bo) {
 				bo = dot(dout, dout);
-				best.zw = s.zw;
+				best.zw = dout;
 			}
 		}
 	}
@@ -96,9 +107,10 @@ float4 PSFlood(VertData v_in) : TARGET
 // outside, so a fully opaque source still has edges for inner effects without padding.
 float sd_at(float2 q)
 {
-	float4 s = sdf.SampleLevel(point_sampler, q / size, 0);
-	float d_in = s.x >= 0.0 ? distance(q, s.xy) : 1e5;
-	float d_out = s.z >= 0.0 ? distance(q, s.zw) : 1e5;
+	float2 tc = texel_at(q);
+	float4 s = sdf.SampleLevel(point_sampler, tc / size, 0);
+	float d_in = abs(s.x) < HAS ? distance(q, tc + s.xy) : 1e5;
+	float d_out = abs(s.z) < HAS ? distance(q, tc + s.zw) : 1e5;
 	float border = min(min(q.x - src_rect.x, src_rect.z - q.x), min(q.y - src_rect.y, src_rect.w - q.y));
 	return d_in < d_out ? -min(d_out - 0.5, border) : d_in - 0.5;
 }
