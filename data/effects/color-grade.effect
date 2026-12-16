@@ -1,12 +1,12 @@
-// Display-referred color grade: lift / gamma / gain / offset, contrast, saturation, tint.
+// Display-referred color grade: per-channel lift / gamma / gain / offset, contrast, saturation, tint.
 
 uniform float4x4 ViewProj;
 uniform texture2d image;
 uniform float is_linear;   // 1 when OBS hands us linear values; grade happens in sRGB space either way
-uniform float lift;
-uniform float gamma;
-uniform float gain;
-uniform float offset;
+uniform float3 lift;    // per channel, master already combined in
+uniform float3 gamma;
+uniform float3 gain;
+uniform float3 offset;
 uniform float contrast;
 uniform float saturation;
 uniform float3 tint;

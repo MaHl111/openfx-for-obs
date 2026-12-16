@@ -9,7 +9,7 @@ The name stands for both "Open Effects" (free and open source) and "OBS Effects"
 |--------|--------------|
 | **3D Transform** | Puts a source on a 3D plane: position, rotation (pitch/yaw/roll), scale and skew, seen through a perspective or orthographic camera with adjustable field of view. |
 | **Blur** | Gaussian, Box, Directional (motion, with angle), Zoom (radial, with center and strength), Pixelate (square or rectangular cells) or Triangle mosaic, for censoring or stylised distortion. Pick the type from a dropdown; only the matching sliders show. Alpha-correct (no dark fringes on transparent edges). |
-| **Color Grade** | Lift, gamma, gain, offset, contrast, saturation and tint. |
+| **Color Grade** | Per-channel lift, gamma, gain and offset (Red, Green, Blue + Master, each in its own group), plus contrast, saturation and tint. |
 | **Shadow & Glow** | Outer (drop shadow / glow) or inner shadow from the source's alpha, with color, softness, offset and spread. For a glow, set the offset to 0 and pick a bright color. |
 
 Add them via right-click on a source or scene → **Filters** → **+**.
