@@ -3,6 +3,8 @@
 
 #include "ofx.h"
 
+#include <math.h>
+
 /* Drop shadow / glow from the source's alpha. Glow = zero offset + bright color + spread.
  * shortcut: blurred alpha instead of a true signed distance field (StreamFX SDF); upgrade to
  * jump-flood SDF if hard-edged outlines or very large spreads are needed. */
@@ -26,10 +28,41 @@ static void shadow_update(void *data, obs_data_t *s)
 	struct shadow *f = data;
 	f->inner = obs_data_get_int(s, "mode") == 1;
 	f->color = (uint32_t)obs_data_get_int(s, "color");
-	f->radius = (float)obs_data_get_double(s, "radius");
-	f->offset_x = (float)obs_data_get_double(s, "offset_x");
-	f->offset_y = (float)obs_data_get_double(s, "offset_y");
-	f->spread = (float)obs_data_get_double(s, "spread") / 100.0f;
+	/* Clamped: radius and offsets set the output size, so huge values would mean huge textures. */
+	f->radius = ofx_get_float(s, "radius", 0.0, 128.0);
+	f->offset_x = ofx_get_float(s, "offset_x", -500.0, 500.0);
+	f->offset_y = ofx_get_float(s, "offset_y", -500.0, 500.0);
+	f->spread = ofx_get_float(s, "spread", 0.0, 1000.0) / 100.0f;
+}
+
+/* An outer shadow reaches past the source by the blur radius plus the offset, so the output grows by that
+ * on each side and the source moves in by left/top. An inner shadow stays inside the source. */
+static void shadow_padding(const struct shadow *f, uint32_t *left, uint32_t *top, uint32_t *right, uint32_t *bottom)
+{
+	float r = f->inner ? 0.0f : f->radius;
+	float ox = f->inner ? 0.0f : f->offset_x, oy = f->inner ? 0.0f : f->offset_y;
+	*left = (uint32_t)ceilf(r + fmaxf(-ox, 0.0f));
+	*right = (uint32_t)ceilf(r + fmaxf(ox, 0.0f));
+	*top = (uint32_t)ceilf(r + fmaxf(-oy, 0.0f));
+	*bottom = (uint32_t)ceilf(r + fmaxf(oy, 0.0f));
+}
+
+static uint32_t shadow_width(void *data)
+{
+	struct shadow *f = data;
+	obs_source_t *target = obs_filter_get_target(f->self);
+	uint32_t w = target ? obs_source_get_base_width(target) : 0, l, t, r, b;
+	shadow_padding(f, &l, &t, &r, &b);
+	return w ? w + l + r : 0;
+}
+
+static uint32_t shadow_height(void *data)
+{
+	struct shadow *f = data;
+	obs_source_t *target = obs_filter_get_target(f->self);
+	uint32_t h = target ? obs_source_get_base_height(target) : 0, l, t, r, b;
+	shadow_padding(f, &l, &t, &r, &b);
+	return h ? h + t + b : 0;
 }
 
 static void *shadow_create(obs_data_t *settings, obs_source_t *source)
@@ -100,12 +133,20 @@ static void shadow_render(void *data, gs_effect_t *unused)
 	}
 	gs_effect_t *def = obs_get_base_effect(OBS_EFFECT_DEFAULT);
 	gs_effect_t *e = f->effect;
+	uint32_t l, t, r, b;
+	shadow_padding(f, &l, &t, &r, &b);
+	const uint32_t sw = w, sh = h; /* source size; from here on w x h is the padded output */
+	w += l + r;
+	h += t + b;
 
 	if (!obs_source_process_filter_begin(f->self, GS_RGBA, OBS_NO_DIRECT_RENDERING))
 		return;
 	if (!ofx_pass_begin(f->src_tr, w, h))
 		return;
-	obs_source_process_filter_end(f->self, def, w, h);
+	gs_matrix_push();
+	gs_matrix_translate3f((float)l, (float)t, 0.0f);
+	obs_source_process_filter_end(f->self, def, sw, sh);
+	gs_matrix_pop();
 	ofx_pass_end(f->src_tr);
 	gs_texture_t *src = gs_texrender_get_texture(f->src_tr);
 
@@ -145,5 +186,7 @@ struct obs_source_info ofx_shadow = {
 	.update = shadow_update,
 	.get_defaults = shadow_defaults,
 	.get_properties = shadow_properties,
+	.get_width = shadow_width,
+	.get_height = shadow_height,
 	.video_render = shadow_render,
 };

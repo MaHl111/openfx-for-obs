@@ -8,7 +8,7 @@ struct t3d {
 	obs_source_t *self;
 	gs_texrender_t *tr;
 	bool ortho;
-	float fov;
+	float fov, canvas;
 	struct vec3 pos, rot;
 	float scale_x, scale_y, shear_x, shear_y;
 };
@@ -24,6 +24,7 @@ static void t3d_update(void *data, obs_data_t *s)
 	struct t3d *f = data;
 	f->ortho = obs_data_get_int(s, "camera") == 1;
 	f->fov = ofx_get_float(s, "fov", 1.0, 179.0);
+	f->canvas = ofx_get_float(s, "canvas", 100.0, 400.0) / 100.0f;
 	vec3_set(&f->pos, (float)obs_data_get_double(s, "pos_x") / 100.0f,
 		 (float)obs_data_get_double(s, "pos_y") / 100.0f, (float)obs_data_get_double(s, "pos_z") / 100.0f);
 	vec3_set(&f->rot, RAD((float)obs_data_get_double(s, "rot_x")), RAD((float)obs_data_get_double(s, "rot_y")),
@@ -58,6 +59,7 @@ static void t3d_defaults(obs_data_t *s)
 {
 	obs_data_set_default_int(s, "camera", 0);
 	obs_data_set_default_double(s, "fov", 90.0);
+	obs_data_set_default_double(s, "canvas", 100.0);
 	obs_data_set_default_double(s, "scale_x", 100.0);
 	obs_data_set_default_double(s, "scale_y", 100.0);
 }
@@ -71,6 +73,9 @@ static obs_properties_t *t3d_properties(void *unused)
 	obs_property_list_add_int(cam, obs_module_text("Transform3D.Camera.Perspective"), 0);
 	obs_property_list_add_int(cam, obs_module_text("Transform3D.Camera.Orthographic"), 1);
 	obs_properties_add_float_slider(p, "fov", obs_module_text("Transform3D.FOV"), 1.0, 179.0, 0.1);
+	obs_property_float_set_suffix(
+		obs_properties_add_float_slider(p, "canvas", obs_module_text("Transform3D.Canvas"), 100.0, 400.0, 0.1),
+		" %");
 
 	static const char *keys[] = {"pos_x", "pos_y",   "pos_z",   "rot_x",   "rot_y",
 				     "rot_z", "scale_x", "scale_y", "shear_x", "shear_y"};
@@ -88,13 +93,34 @@ static obs_properties_t *t3d_properties(void *unused)
 	return p;
 }
 
+/* Output size: the source grown by Canvas Size, so a rotated or moved plane has room before it is cut off. */
+static void t3d_size(const struct t3d *f, uint32_t *w, uint32_t *h)
+{
+	obs_source_t *target = obs_filter_get_target(f->self);
+	*w = target ? (uint32_t)roundf((float)obs_source_get_base_width(target) * f->canvas) : 0;
+	*h = target ? (uint32_t)roundf((float)obs_source_get_base_height(target) * f->canvas) : 0;
+}
+
+static uint32_t t3d_width(void *data)
+{
+	uint32_t w, h;
+	t3d_size(data, &w, &h);
+	return w;
+}
+
+static uint32_t t3d_height(void *data)
+{
+	uint32_t w, h;
+	t3d_size(data, &w, &h);
+	return h;
+}
+
 static void t3d_render(void *data, gs_effect_t *unused)
 {
 	UNUSED_PARAMETER(unused);
 	struct t3d *f = data;
-	obs_source_t *target = obs_filter_get_target(f->self);
-	uint32_t w = target ? obs_source_get_base_width(target) : 0;
-	uint32_t h = target ? obs_source_get_base_height(target) : 0;
+	uint32_t w, h;
+	t3d_size(f, &w, &h);
 	if (!w || !h) {
 		obs_source_skip_video_filter(f->self);
 		return;
@@ -107,12 +133,14 @@ static void t3d_render(void *data, gs_effect_t *unused)
 		return;
 
 	float aspect = (float)w / (float)h;
-	/* Camera distance chosen so an untransformed plane exactly fills the frame at any FOV. */
+	/* Camera distance chosen so an untransformed plane exactly fills the source's area at any FOV. A bigger
+	 * canvas widens the view around it (same distance, so the same perspective) instead of moving the camera. */
+	float k = f->canvas;
 	float dist = 1.0f / tanf(RAD(f->fov) * 0.5f);
 	if (f->ortho)
-		gs_ortho(-aspect, aspect, -1.0f, 1.0f, -1000.0f, 1000.0f);
+		gs_ortho(-aspect * k, aspect * k, -k, k, -1000.0f, 1000.0f);
 	else
-		gs_perspective(f->fov, aspect, 0.01f, 1000.0f);
+		gs_perspective(DEG(2.0f * atanf(k / dist)), aspect, 0.01f, 1000.0f);
 
 	/* Matrix ops compose so the last one applies to vertices first: shear, scale, rotate, then move. */
 	gs_matrix_translate3f(f->pos.x * aspect, f->pos.y, f->pos.z - dist);
@@ -146,5 +174,7 @@ struct obs_source_info ofx_transform_3d = {
 	.update = t3d_update,
 	.get_defaults = t3d_defaults,
 	.get_properties = t3d_properties,
+	.get_width = t3d_width,
+	.get_height = t3d_height,
 	.video_render = t3d_render,
 };
