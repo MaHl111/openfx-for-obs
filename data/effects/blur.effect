@@ -1,0 +1,121 @@
+// Separable Gaussian blur (Horizontal -> Vertical) plus a drop shadow / glow composite.
+// Horizontal: non-premultiplied in, premultiplied out. Vertical: premultiplied in, straight alpha out.
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform texture2d source;
+uniform float2 texel;       // one pixel step along the blur direction, in UV
+uniform float radius;       // blur radius in pixels (3 sigma)
+uniform float border;       // 1 = outside the image is transparent, 0 = clamp to edge
+uniform float4 shadow_color;
+uniform float2 shadow_offset; // in UV
+uniform float spread;
+uniform float inner;
+
+sampler_state clampSampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+sampler_state borderSampler {
+	Filter      = Linear;
+	AddressU    = Border;
+	AddressV    = Border;
+	BorderColor = 00000000;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData v_out;
+	v_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	v_out.uv  = v_in.uv;
+	return v_out;
+}
+
+float4 tap(float2 uv, float premultiply)
+{
+	float4 c;
+	if (border > 0.5)
+		c = image.SampleLevel(borderSampler, uv, 0.0);
+	else
+		c = image.SampleLevel(clampSampler, uv, 0.0);
+	if (premultiply > 0.5)
+		c.rgb *= c.a;
+	return c;
+}
+
+float4 blur(float2 uv, float premultiply)
+{
+	float sigma = max(radius / 3.0, 0.0001);
+	float4 sum  = tap(uv, premultiply);
+	float wsum  = 1.0;
+	for (int i = 1; i <= 128; i++) {
+		float d = float(i);
+		if (d > radius)
+			break;
+		float w = exp(-0.5 * d * d / (sigma * sigma));
+		sum += (tap(uv + texel * d, premultiply) + tap(uv - texel * d, premultiply)) * w;
+		wsum += 2.0 * w;
+	}
+	return sum / wsum;
+}
+
+float4 PSHorizontal(VertData v_in) : TARGET
+{
+	return blur(v_in.uv, 1.0);
+}
+
+float4 PSVertical(VertData v_in) : TARGET
+{
+	float4 c = blur(v_in.uv, 0.0);
+	return float4(c.rgb / max(c.a, 0.0001), c.a);
+}
+
+float4 PSShadow(VertData v_in) : TARGET
+{
+	float4 src = source.Sample(clampSampler, v_in.uv);
+	float a = blur(v_in.uv - shadow_offset, 0.0).a;
+
+	if (inner > 0.5) {
+		float k = saturate((1.0 - a) * (1.0 + spread)) * shadow_color.a;
+		return float4(lerp(src.rgb, shadow_color.rgb, k), src.a);
+	}
+
+	float sa = saturate(a * (1.0 + spread)) * shadow_color.a;
+	float oa = src.a + sa * (1.0 - src.a);
+	float3 rgb = (src.rgb * src.a + shadow_color.rgb * sa * (1.0 - src.a)) / max(oa, 0.0001);
+	return float4(rgb, oa);
+}
+
+technique Horizontal
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSHorizontal(v_in);
+	}
+}
+
+technique Vertical
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSVertical(v_in);
+	}
+}
+
+technique Shadow
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSShadow(v_in);
+	}
+}

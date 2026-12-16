@@ -1,0 +1,57 @@
+#pragma once
+
+#include <obs-module.h>
+#include <graphics/matrix4.h>
+#include <plugin-support.h>
+
+extern struct obs_source_info ofx_transform_3d;
+extern struct obs_source_info ofx_blur;
+extern struct obs_source_info ofx_color_grade;
+extern struct obs_source_info ofx_shadow;
+
+/* Begin an offscreen pass at w x h in pixel space with blending off, so alpha is copied as-is. */
+static inline bool ofx_pass_begin(gs_texrender_t *tr, uint32_t w, uint32_t h)
+{
+	gs_texrender_reset(tr);
+	if (!gs_texrender_begin(tr, w, h))
+		return false;
+	struct vec4 clear;
+	vec4_zero(&clear);
+	gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
+	gs_ortho(0.0f, (float)w, 0.0f, (float)h, -100.0f, 100.0f);
+	gs_blend_state_push();
+	gs_blend_function(GS_BLEND_ONE, GS_BLEND_ZERO);
+	return true;
+}
+
+static inline void ofx_pass_end(gs_texrender_t *tr)
+{
+	gs_blend_state_pop();
+	gs_texrender_end(tr);
+}
+
+/* Draw tex with effect/tech the way libobs' own filter path does, including linear sRGB handling. */
+static inline void ofx_draw(gs_texture_t *tex, gs_effect_t *effect, const char *tech, uint32_t w, uint32_t h)
+{
+	gs_eparam_t *image = gs_effect_get_param_by_name(effect, "image");
+	const bool linear = gs_get_linear_srgb();
+	const bool prev = gs_framebuffer_srgb_enabled();
+	gs_enable_framebuffer_srgb(linear);
+	if (linear)
+		gs_effect_set_texture_srgb(image, tex);
+	else
+		gs_effect_set_texture(image, tex);
+	while (gs_effect_loop(effect, tech))
+		gs_draw_sprite(tex, 0, w, h);
+	gs_enable_framebuffer_srgb(prev);
+}
+
+static inline gs_effect_t *ofx_load_effect(const char *name)
+{
+	char *path = obs_module_file(name);
+	gs_effect_t *e = gs_effect_create_from_file(path, NULL);
+	if (!e)
+		obs_log(LOG_ERROR, "failed to load effect %s", path ? path : name);
+	bfree(path);
+	return e;
+}

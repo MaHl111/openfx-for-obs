@@ -1,0 +1,65 @@
+// Display-referred color grade: lift / gamma / gain / offset, contrast, saturation, tint.
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform float is_linear;   // 1 when OBS hands us linear values; grade happens in sRGB space either way
+uniform float lift;
+uniform float gamma;
+uniform float gain;
+uniform float offset;
+uniform float contrast;
+uniform float saturation;
+uniform float3 tint;
+
+sampler_state def_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData v_out;
+	v_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	v_out.uv  = v_in.uv;
+	return v_out;
+}
+
+float3 to_srgb(float3 c)
+{
+	return lerp(c * 12.92, 1.055 * pow(max(c, 0.0), 1.0 / 2.4) - 0.055, step(0.0031308, c));
+}
+
+float3 to_linear(float3 c)
+{
+	return lerp(c / 12.92, pow(max((c + 0.055) / 1.055, 0.0), 2.4), step(0.04045, c));
+}
+
+float4 PSGrade(VertData v_in) : TARGET
+{
+	float4 c = image.Sample(def_sampler, v_in.uv);
+	float3 x = is_linear > 0.5 ? to_srgb(c.rgb) : c.rgb;
+
+	x = x * gain + lift * (1.0 - x) + offset;
+	x = pow(max(x, 0.0), 1.0 / gamma);
+	x = (x - 0.5) * contrast + 0.5;
+	float l = dot(x, float3(0.2126, 0.7152, 0.0722));
+	x = lerp(float3(l, l, l), x, saturation) * tint;
+	x = saturate(x);
+
+	return float4(is_linear > 0.5 ? to_linear(x) : x, c.a);
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSGrade(v_in);
+	}
+}
