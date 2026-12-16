@@ -11,6 +11,7 @@ The name stands for both "Open Effects" (free and open source) and "OBS Effects"
 | **Blur** | Gaussian, Box, Directional (motion, with angle), Zoom (radial, with center and strength), Pixelate (square or rectangular cells) or Triangle mosaic, for censoring or stylised distortion. Pick the type from a dropdown; only the matching sliders show. Alpha-correct (no dark fringes on transparent edges). |
 | **Color Grade** | Per-channel lift, gamma, gain and offset (Red, Green, Blue + Master, each in its own group), plus contrast, saturation and tint. |
 | **Shadow / Glow** | Outer (drop shadow / glow) or inner shadow from the source's alpha, with color, softness, offset and spread. For a glow, set the offset to 0 and pick a bright color. |
+| **Lens** | Circular fish-eye, Barrel / Pincushion, Pinhole (soft picture, natural light falloff at the edges), or Retro Screen (CRT): curved glass with rounded corners, scanlines, phosphor mask (aperture grille, slot or dot), phosphor glow, and optional flicker, noise and rolling bar. Every type has zoom, chromatic aberration and vignette; parts of the CRT look can be switched off. |
 
 Add them via right-click on a source or scene → **Filters** → **+**.
 

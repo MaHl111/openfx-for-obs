@@ -36,7 +36,13 @@ endif()
 
 target_sources(
   ${CMAKE_PROJECT_NAME}
-  PRIVATE src/plugin-main.c src/filter-transform-3d.c src/filter-blur.c src/filter-color-grade.c src/filter-shadow.c
+  PRIVATE
+    src/plugin-main.c
+    src/filter-transform-3d.c
+    src/filter-blur.c
+    src/filter-color-grade.c
+    src/filter-shadow.c
+    src/filter-lens.c
 )
 
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})

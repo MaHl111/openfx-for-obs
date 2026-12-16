@@ -1,0 +1,148 @@
+// SPDX-FileCopyrightText: 2026 OpenFX contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// Lens: circular fish-eye, barrel / pincushion distortion, pinhole camera and the CRT screen look (curved glass, rounded corners,
+// scanlines, phosphor mask and glow, flicker, noise, rolling bar). Inactive parts get neutral values from C.
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform texture2d blur_tex;   // blurred source for glow / pinhole softness (the source itself when both are off)
+uniform float2 size;          // source size in pixels
+uniform float elapsed;        // seconds, wraps at 1000
+uniform float mask_type;      // 0 aperture grille, 1 slot mask, 2 shadow mask (dots)
+uniform float fov;            // circular fish-eye: half the field of view across the circle, radians (0 = off)
+uniform float amount;         // barrel (+) / pincushion (-)
+uniform float zoom;
+uniform float softness;       // pinhole: > 0 shows the blurred source
+uniform float falloff;        // pinhole: half the diagonal angle of view, radians (0 = off)
+uniform float aberration;     // pixels of red/blue split at the edges
+uniform float vignette;       // 0..1
+uniform float curvature;      // CRT barrel, 0..1
+uniform float corner;         // corner radius, fraction of half the shorter side
+uniform float brightness;     // makes up for the light scanlines and mask take away
+uniform float scanlines;      // 0..1 darkening between lines
+uniform float line_size;      // pixels per scanline
+uniform float mask;           // 0..1
+uniform float mask_size;      // pixels per phosphor
+uniform float glow;
+uniform float flicker;
+uniform float grain;
+uniform float roll;
+
+sampler_state def_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData v_out;
+	v_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	v_out.uv  = v_in.uv;
+	return v_out;
+}
+
+float wrap(float x, float n)
+{
+	return x - n * floor(x / n);
+}
+
+// Hash without sin (Dave Hoskins), stable on large inputs.
+float hash(float2 p)
+{
+	float3 p3 = frac(float3(p.x, p.y, p.x) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return frac((p3.x + p3.y) * p3.z);
+}
+
+float3 phosphor_mask(float2 px)
+{
+	float2 cell = px / mask_size;
+	if (mask_type > 1.5)
+		cell.x += wrap(floor(cell.y), 2.0) * 1.5; // dots: every other row shifted by half a triad
+	float col = floor(cell.x);
+	float stripe = wrap(col, 3.0); // 0, 1, 2 = red, green, blue
+	float3 m = float3(stripe < 0.5, stripe > 0.5 && stripe < 1.5, stripe > 1.5);
+	if (mask_type > 0.5 && mask_type < 1.5) // slots: a dark gap every 4 rows, staggered per triad
+		m *= wrap(floor(cell.y + wrap(floor(col / 3.0), 2.0) * 2.0), 4.0) < 2.5 ? 1.0 : 0.0;
+	return m;
+}
+
+float4 PSLens(VertData v_in) : TARGET
+{
+	// Work in an aspect-correct space where the corners sit at radius 1.
+	float2 c = v_in.uv * 2.0 - 1.0;
+	float2 a = float2(size.x / size.y, 1.0);
+	a /= length(a);
+	float2 p = c * a / zoom;
+	float r = length(p);
+	float2 uv_flat = p * (1.0 + (amount + curvature) * 0.5 * r * r) / a * 0.5 + 0.5;
+
+	// Circular fish-eye: a circle filling the shorter side, radius 1. Equidistant: the angle grows
+	// linearly to the rim, the flat picture is hit at tan(angle), so the rim squeezes hardest.
+	float m = min(size.x, size.y);
+	float2 o = c * size / m;
+	float rho = length(o);
+	float s = tan(min(rho * fov, 1.55)) / tan(max(fov, 0.001));
+	float2 uv_fish = o * (s / max(rho, 0.0001)) / zoom * m / size * 0.5 + 0.5;
+	bool fish = fov > 0.001;
+	float2 uv = fish ? uv_fish : uv_flat;
+
+	// Anti-aliased edges (rounded picture corners, fish-eye circle); outside them is transparent.
+	// Computed without branches: fwidth needs every pixel to run it.
+	float rad = corner * 0.5 * m;
+	float2 q = abs(uv - 0.5) * size - (0.5 * size - rad);
+	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
+	float dc = (rho - 1.0) * 0.5 * m;
+	float cover = saturate(0.5 - d / max(fwidth(d), 0.0001)) *
+		      (fish ? saturate(0.5 - dc / max(fwidth(dc), 0.0001)) : 1.0);
+
+	float2 split = c * aberration / size;
+	float4 g = image.Sample(def_sampler, uv);
+	float red = image.Sample(def_sampler, uv + split).r;
+	float blue = image.Sample(def_sampler, uv - split).b;
+	float4 gl = blur_tex.Sample(def_sampler, uv);
+	float3 rgb = float3(red, g.g, blue);
+	// Pinhole diffraction: evenly soft everywhere. Sampled outside the branch (implicit-gradient samples).
+	float3 soft = float3(blur_tex.Sample(def_sampler, uv + split).r, gl.g, blur_tex.Sample(def_sampler, uv - split).b);
+	if (softness > 0.0) {
+		rgb = soft;
+		g.a = gl.a;
+	}
+
+	float2 px = uv * size;
+	rgb *= lerp(1.0, 0.5 + 0.5 * cos(6.2831853 * px.y / line_size), scanlines);
+	rgb *= lerp(float3(1.0, 1.0, 1.0), phosphor_mask(px), mask);
+	rgb *= brightness;
+	rgb += gl.rgb * gl.a * glow; // light bleeds over the scanline and mask gaps
+
+	// Pinhole light falloff, the cos^4 law: cos^4(atan(t)) = 1 / (1 + t^2)^2, corners at the half angle.
+	float t = length(c * a) * tan(falloff);
+	rgb /= (1.0 + t * t) * (1.0 + t * t);
+
+	float edge = 16.0 * uv.x * uv.y * (1.0 - uv.x) * (1.0 - uv.y);
+	rgb *= pow(clamp(edge, 0.0001, 1.0), vignette * 0.5); // pow(0, 0) is NaN on GPUs
+
+	float frame = floor(elapsed * 30.0);
+	rgb *= 1.0 - flicker * 0.2 * hash(float2(frame, 7.0));
+	rgb += (hash(floor(px) + frame * float2(37.0, 17.0)) - 0.5) * grain * 0.3;
+	float bar = abs(frac(uv.y - frac(elapsed * 0.1) + 0.5) - 0.5); // distance to the rolling bar
+	rgb *= 1.0 - roll * 0.35 * (1.0 - smoothstep(0.0, 0.15, bar));
+
+	return float4(saturate(rgb), g.a * cover);
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSLens(v_in);
+	}
+}
