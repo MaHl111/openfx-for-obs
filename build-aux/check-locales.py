@@ -25,6 +25,9 @@ def parse(path, errors):
     except UnicodeDecodeError:
         errors.append(f"{path.name}: not UTF-8 encoded")
         return keys
+    except OSError as e:  # missing file, a folder named *.ini, no permission
+        errors.append(f"{path}: cannot read ({e.strerror})")
+        return keys
     for n, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -44,9 +47,10 @@ def main():
     folder = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "data/locale")
     errors = []
     reference = parse(folder / "en-US.ini", errors)
-    if not reference:
-        errors.append("en-US.ini missing or empty")
-    for path in sorted(folder.glob("*.ini")):
+    if not reference and not errors:
+        errors.append(f"{folder / 'en-US.ini'}: no keys")
+    # Without the template every key of every translation would show as unknown, so skip them.
+    for path in sorted(folder.glob("*.ini")) if reference else []:
         if path.name == "en-US.ini":
             continue
         if not NAME.match(path.name):
