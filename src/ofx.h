@@ -30,6 +30,16 @@ static inline void ofx_pass_end(gs_texrender_t *tr)
 	gs_texrender_end(tr);
 }
 
+/* libobs clears every effect param after each technique ends, so call this right before each blur pass. */
+static inline void ofx_blur_params(gs_effect_t *e, float radius, bool border, float texel_x, float texel_y)
+{
+	struct vec2 texel;
+	vec2_set(&texel, texel_x, texel_y);
+	gs_effect_set_float(gs_effect_get_param_by_name(e, "radius"), radius);
+	gs_effect_set_float(gs_effect_get_param_by_name(e, "border"), border ? 1.0f : 0.0f);
+	gs_effect_set_vec2(gs_effect_get_param_by_name(e, "texel"), &texel);
+}
+
 /* Draw tex with effect/tech the way libobs' own filter path does, including linear sRGB handling. */
 static inline void ofx_draw(gs_texture_t *tex, gs_effect_t *effect, const char *tech, uint32_t w, uint32_t h)
 {

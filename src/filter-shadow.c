@@ -106,13 +106,9 @@ static void shadow_render(void *data, gs_effect_t *unused)
 	ofx_pass_end(f->src_tr);
 	gs_texture_t *src = gs_texrender_get_texture(f->src_tr);
 
-	struct vec2 v;
-	gs_effect_set_float(gs_effect_get_param_by_name(e, "radius"), f->radius);
-	gs_effect_set_float(gs_effect_get_param_by_name(e, "border"), 1.0f);
 	if (!ofx_pass_begin(f->blur_tr, w, h))
 		return;
-	vec2_set(&v, 1.0f / (float)w, 0.0f);
-	gs_effect_set_vec2(gs_effect_get_param_by_name(e, "texel"), &v);
+	ofx_blur_params(e, f->radius, true, 1.0f / (float)w, 0.0f);
 	ofx_draw(src, e, "Horizontal", w, h);
 	ofx_pass_end(f->blur_tr);
 
@@ -121,8 +117,8 @@ static void shadow_render(void *data, gs_effect_t *unused)
 		vec4_from_rgba_srgb(&color, f->color);
 	else
 		vec4_from_rgba(&color, f->color);
-	vec2_set(&v, 0.0f, 1.0f / (float)h);
-	gs_effect_set_vec2(gs_effect_get_param_by_name(e, "texel"), &v);
+	struct vec2 v;
+	ofx_blur_params(e, f->radius, true, 0.0f, 1.0f / (float)h);
 	vec2_set(&v, f->offset_x / (float)w, f->offset_y / (float)h);
 	gs_effect_set_vec2(gs_effect_get_param_by_name(e, "shadow_offset"), &v);
 	gs_effect_set_vec4(gs_effect_get_param_by_name(e, "shadow_color"), &color);

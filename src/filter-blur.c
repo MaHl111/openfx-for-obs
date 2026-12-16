@@ -67,21 +67,15 @@ static void blur_render(void *data, gs_effect_t *unused)
 		return;
 	}
 
-	struct vec2 texel;
-	gs_effect_set_float(gs_effect_get_param_by_name(f->effect, "radius"), f->radius);
-	gs_effect_set_float(gs_effect_get_param_by_name(f->effect, "border"), 0.0f);
-
 	if (!obs_source_process_filter_begin(f->self, GS_RGBA, OBS_NO_DIRECT_RENDERING))
 		return;
 	if (!ofx_pass_begin(f->tr, w, h))
 		return;
-	vec2_set(&texel, 1.0f / (float)w, 0.0f);
-	gs_effect_set_vec2(gs_effect_get_param_by_name(f->effect, "texel"), &texel);
+	ofx_blur_params(f->effect, f->radius, false, 1.0f / (float)w, 0.0f);
 	obs_source_process_filter_tech_end(f->self, f->effect, w, h, "Horizontal");
 	ofx_pass_end(f->tr);
 
-	vec2_set(&texel, 0.0f, 1.0f / (float)h);
-	gs_effect_set_vec2(gs_effect_get_param_by_name(f->effect, "texel"), &texel);
+	ofx_blur_params(f->effect, f->radius, false, 0.0f, 1.0f / (float)h);
 	ofx_draw(gs_texrender_get_texture(f->tr), f->effect, "Vertical", w, h);
 }
 
