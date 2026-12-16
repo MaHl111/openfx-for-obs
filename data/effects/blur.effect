@@ -1,14 +1,12 @@
 // SPDX-FileCopyrightText: 2026 OpenFX contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Blurs: separable Gaussian/Box (Horizontal -> Vertical), single-pass Directional and Zoom,
-// plus a drop shadow / glow composite.
+// Blurs: separable Gaussian/Box (Horizontal -> Vertical), single-pass Directional, Zoom and mosaics.
 // Horizontal: non-premultiplied in, premultiplied out. Vertical: premultiplied in, straight alpha out.
 // Directional, Zoom, Pixelate, Triangles: non-premultiplied in, straight alpha out.
 
 uniform float4x4 ViewProj;
 uniform texture2d image;
-uniform texture2d source;
 uniform float2 texel;       // one pixel step along the blur direction, in UV
 uniform float radius;       // blur radius in pixels (3 sigma)
 uniform float border;       // 1 = outside the image is transparent, 0 = clamp to edge
@@ -16,10 +14,6 @@ uniform float box;          // 1 = equal weights (box), 0 = Gaussian weights
 uniform float2 center;      // zoom center, in UV
 uniform float strength;     // zoom: fraction of the way to the center the last sample reaches
 uniform float2 cell;        // mosaic cell size, in UV
-uniform float4 shadow_color;
-uniform float2 shadow_offset; // in UV
-uniform float spread;
-uniform float inner;
 
 sampler_state clampSampler {
 	Filter   = Linear;
@@ -132,22 +126,6 @@ float4 PSTriangles(VertData v_in) : TARGET
 	return average((id + tri_center) * cell, cell / 3.0);
 }
 
-float4 PSShadow(VertData v_in) : TARGET
-{
-	float4 src = source.Sample(clampSampler, v_in.uv);
-	float a = blur(v_in.uv - shadow_offset, 0.0).a;
-
-	if (inner > 0.5) {
-		float k = saturate((1.0 - a) * (1.0 + spread)) * shadow_color.a;
-		return float4(lerp(src.rgb, shadow_color.rgb, k), src.a);
-	}
-
-	float sa = saturate(a * (1.0 + spread)) * shadow_color.a;
-	float oa = src.a + sa * (1.0 - src.a);
-	float3 rgb = (src.rgb * src.a + shadow_color.rgb * sa * (1.0 - src.a)) / max(oa, 0.0001);
-	return float4(rgb, oa);
-}
-
 technique Horizontal
 {
 	pass
@@ -202,11 +180,3 @@ technique Triangles
 	}
 }
 
-technique Shadow
-{
-	pass
-	{
-		vertex_shader = VSDefault(v_in);
-		pixel_shader  = PSShadow(v_in);
-	}
-}

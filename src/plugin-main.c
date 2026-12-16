@@ -26,7 +26,7 @@ bool obs_module_load(void)
 	obs_register_source(&ofx_transform_3d);
 	obs_register_source(&ofx_blur);
 	obs_register_source(&ofx_color_grade);
-	obs_register_source(&ofx_shadow);
+	obs_register_source(&ofx_sdf);
 	obs_register_source(&ofx_lens);
 	obs_log(LOG_INFO, "plugin loaded successfully (version %s)", PLUGIN_VERSION);
 	return true;

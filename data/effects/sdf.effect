@@ -1,0 +1,207 @@
+// SPDX-FileCopyrightText: 2026 OpenFX contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// Layer Effects: a distance field of the source's shape (jump flooding), then every layer is a lookup in it.
+// Seed:      each pixel stores itself as an inside (alpha >= 0.5) or outside seed.
+// Flood:     one jump-flood step; after log2(range) steps every pixel knows its nearest inside pixel (rg)
+//            and its nearest outside pixel (ba). Pixel coordinates; negative = none found yet.
+// Composite: drop shadow / outer glow, outline (behind or above), source, gradient overlay, inner shadow.
+
+uniform float4x4 ViewProj;
+uniform texture2d image;      // the (padded) source
+uniform texture2d sdf;        // seeds, see above
+uniform float2 size;          // texture size in pixels
+uniform float step_px;        // flood step
+uniform float4 src_rect;      // the source inside the padding: x0, y0, x1, y1 (pixels)
+uniform float knockout;       // 1 = hide the source, keep the effects
+uniform float4 outer_color;   // straight color, alpha = color alpha * opacity (0 = layer off)
+uniform float2 outer_offset;  // pixels
+uniform float outer_soft;
+uniform float outer_spread;   // 0..1
+uniform float4 inner_color;
+uniform float2 inner_offset;
+uniform float inner_soft;
+uniform float inner_spread;
+uniform float4 outline_color;  // at the inner edge of the stroke
+uniform float4 outline_color2; // at the outer edge (same as outline_color without gradient)
+uniform float outline_lo;      // stroke band in signed distance; below 0 for outside strokes to reach under the edge
+uniform float outline_hi;
+uniform float outline_band_lo; // the visible inner edge, for the gradient
+uniform float outline_soft;
+uniform float outline_behind;  // 1 = draw under the source (outside strokes)
+uniform float outline_gtype;   // gradient type, see gradient_t
+uniform float2 outline_gdir;   // gradient direction (unit vector, y down)
+uniform float4 overlay_color;  // gradient overlay start color, alpha = color alpha * opacity (0 = off)
+uniform float4 overlay_color2;
+uniform float overlay_gtype;
+uniform float2 overlay_gdir;
+
+sampler_state def_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+sampler_state point_sampler {
+	Filter   = Point;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData v_out;
+	v_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	v_out.uv  = v_in.uv;
+	return v_out;
+}
+
+float4 PSSeed(VertData v_in) : TARGET
+{
+	float2 p = floor(v_in.uv * size) + 0.5;
+	float a = image.SampleLevel(point_sampler, v_in.uv, 0).a;
+	return a >= 0.5 ? float4(p, -1.0, -1.0) : float4(-1.0, -1.0, p);
+}
+
+float4 PSFlood(VertData v_in) : TARGET
+{
+	float2 p = floor(v_in.uv * size) + 0.5;
+	float4 best = float4(-1.0, -1.0, -1.0, -1.0);
+	float bi = 1e20;
+	float bo = 1e20;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			float4 s = sdf.SampleLevel(point_sampler, (p + float2(x, y) * step_px) / size, 0);
+			float2 di = s.xy - p;
+			float2 dout = s.zw - p;
+			if (s.x >= 0.0 && dot(di, di) < bi) {
+				bi = dot(di, di);
+				best.xy = s.xy;
+			}
+			if (s.z >= 0.0 && dot(dout, dout) < bo) {
+				bo = dot(dout, dout);
+				best.zw = s.zw;
+			}
+		}
+	}
+	return best;
+}
+
+// Signed distance to the shape's edge at q: negative inside. The source rectangle's border counts as
+// outside, so a fully opaque source still has edges for inner effects without padding.
+float sd_at(float2 q)
+{
+	float4 s = sdf.SampleLevel(point_sampler, q / size, 0);
+	float d_in = s.x >= 0.0 ? distance(q, s.xy) : 1e5;
+	float d_out = s.z >= 0.0 ? distance(q, s.zw) : 1e5;
+	float border = min(min(q.x - src_rect.x, src_rect.z - q.x), min(q.y - src_rect.y, src_rect.w - q.y));
+	return d_in < d_out ? -min(d_out - 0.5, border) : d_in - 0.5;
+}
+
+// Soft shadow edge: 50% at the edge with spread 0, reaching soft pixels out; spread moves the solid part out.
+float shadow_alpha(float s, float soft, float spread)
+{
+	float grow = spread * soft;
+	float w = soft * (1.0 - spread);
+	return 1.0 - smoothstep(grow - w - 0.5, grow + w + 0.5, s);
+}
+
+// Where p sits in a gradient over the source's rectangle, 0..1. Types (saved in settings, never renumber):
+// 0 across the stroke (outline only, passed in), 1 linear, 2 reflected, 3 radial, 4 angle, 5 diamond.
+float gradient_t(float type, float2 dir, float2 p, float across)
+{
+	float2 c = (src_rect.xy + src_rect.zw) * 0.5;
+	float2 hs = max((src_rect.zw - src_rect.xy) * 0.5, float2(1.0, 1.0));
+	float2 d = p - c;
+	float lin = 0.5 + dot(d, dir) / (2.0 * (abs(dir.x) * hs.x + abs(dir.y) * hs.y));
+	float t = across;
+	if (type > 0.5 && type < 1.5)
+		t = lin;
+	else if (type > 1.5 && type < 2.5)
+		t = abs(lin * 2.0 - 1.0);
+	else if (type > 2.5 && type < 3.5)
+		t = length(d) / length(hs);
+	else if (type > 3.5 && type < 4.5)
+		t = frac((atan2(d.y, d.x) - atan2(dir.y, dir.x)) / 6.2831853);
+	else if (type > 4.5)
+		t = abs(d.x) / hs.x + abs(d.y) / hs.y;
+	return saturate(t);
+}
+
+// Blend two straight colors premultiplied, so fading to a transparent color never picks up its RGB.
+float4 blend(float4 a, float4 b, float t)
+{
+	float4 m = lerp(float4(a.rgb * a.a, a.a), float4(b.rgb * b.a, b.a), t);
+	return float4(m.a > 0.0 ? m.rgb / m.a : a.rgb, m.a);
+}
+
+float4 over(float4 top, float4 under) // premultiplied
+{
+	return top + under * (1.0 - top.a);
+}
+
+float4 PSComposite(VertData v_in) : TARGET
+{
+	float2 p = floor(v_in.uv * size) + 0.5;
+	float4 src = image.Sample(def_sampler, v_in.uv);
+	float s = sd_at(p);
+
+	float oa = outer_color.a * shadow_alpha(sd_at(p - outer_offset), outer_soft, outer_spread);
+	float4 acc = float4(outer_color.rgb * oa, oa);
+
+	float h = outline_soft * 0.5 + 0.5;
+	float band = smoothstep(outline_lo - h, outline_lo + h, s) * (1.0 - smoothstep(outline_hi - h, outline_hi + h, s));
+	float across = saturate((s - outline_band_lo) / max(outline_hi - outline_band_lo, 0.001));
+	float4 oc = blend(outline_color, outline_color2, gradient_t(outline_gtype, outline_gdir, p, across));
+	float ob = oc.a * band;
+	float4 outline = float4(oc.rgb * ob, ob);
+	if (outline_behind > 0.5)
+		acc = over(outline, acc);
+
+	acc = over(float4(src.rgb * src.a, src.a) * (1.0 - knockout), acc);
+
+	// Gradient overlay: clipped to the source's shape, still shown when the source is hidden.
+	float4 gc = blend(overlay_color, overlay_color2, gradient_t(overlay_gtype, overlay_gdir, p, 0.0));
+	float ga = gc.a * src.a;
+	acc = over(float4(gc.rgb * ga, ga), acc);
+
+	float ia = inner_color.a * shadow_alpha(-sd_at(p - inner_offset), inner_soft, inner_spread) * src.a;
+	acc = over(float4(inner_color.rgb * ia, ia), acc);
+
+	if (outline_behind < 0.5)
+		acc = over(outline, acc);
+
+	return float4(acc.a > 0.0 ? acc.rgb / acc.a : float3(0.0, 0.0, 0.0), acc.a);
+}
+
+technique Seed
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSSeed(v_in);
+	}
+}
+
+technique Flood
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSFlood(v_in);
+	}
+}
+
+technique Composite
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSComposite(v_in);
+	}
+}

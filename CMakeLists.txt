@@ -41,7 +41,7 @@ target_sources(
     src/filter-transform-3d.c
     src/filter-blur.c
     src/filter-color-grade.c
-    src/filter-shadow.c
+    src/filter-sdf.c
     src/filter-lens.c
 )
 
