@@ -10,7 +10,7 @@ The name stands for both "Open Effects" (free and open source) and "OBS Effects"
 | **3D Transform** | Puts a source on a 3D plane: position, rotation (pitch/yaw/roll), scale and skew, seen through a perspective or orthographic camera with adjustable field of view. |
 | **Blur** | Gaussian, Box, Directional (motion, with angle), Zoom (radial, with center and strength), Pixelate (square or rectangular cells) or Triangle mosaic, for censoring or stylised distortion. Pick the type from a dropdown; only the matching sliders show. Alpha-correct (no dark fringes on transparent edges). |
 | **Color Grade** | Per-channel lift, gamma, gain and offset (Red, Green, Blue + Master, each in its own group), plus contrast, saturation and tint. |
-| **Shadow & Glow** | Outer (drop shadow / glow) or inner shadow from the source's alpha, with color, softness, offset and spread. For a glow, set the offset to 0 and pick a bright color. |
+| **Shadow / Glow** | Outer (drop shadow / glow) or inner shadow from the source's alpha, with color, softness, offset and spread. For a glow, set the offset to 0 and pick a bright color. |
 
 Add them via right-click on a source or scene → **Filters** → **+**.
 
@@ -38,10 +38,10 @@ cmake --preset ubuntu-x86_64 && cmake --build --preset ubuntu-x86_64
 
 ## Installing
 
-- **Windows:** extract the release zip into `C:\ProgramData\obs-studio\plugins\` so you get `...\plugins\openfx\bin\64bit\openfx.dll` and `...\plugins\openfx\data\`.
+- **Windows:** extract the release zip into `C:\ProgramData\obs-studio\plugins\` so you get `...\plugins\openfx-for-obs\bin\64bit\openfx-for-obs.dll` and `...\plugins\openfx-for-obs\data\`.
   For a local build, run `cmake --install build_x64 --config RelWithDebInfo --prefix C:\ProgramData\obs-studio\plugins` (elevated shell).
 - **macOS:** run the `.pkg` (unsigned builds: right-click → Open).
-- **Ubuntu:** `sudo apt install ./openfx-*.deb`.
+- **Ubuntu:** `sudo apt install ./openfx-for-obs-*.deb`.
 
 ## CI / releases
 

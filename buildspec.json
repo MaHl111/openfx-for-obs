@@ -33,10 +33,10 @@
     },
     "platformConfig": {
         "macos": {
-            "bundleId": "eu.openfx.obs"
+            "bundleId": "eu.crownseven.openfx-for-obs"
         }
     },
-    "name": "openfx",
+    "name": "openfx-for-obs",
     "displayName": "OpenFX",
     "version": "0.1.0",
     "author": "OpenFX contributors",
