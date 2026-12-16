@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 OpenFX contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 #include "ofx.h"
 
 /* Each wheel has a Master slider (the original key, so old settings load unchanged) and per-channel

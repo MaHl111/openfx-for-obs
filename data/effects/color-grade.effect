@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 OpenFX contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Display-referred color grade: per-channel lift / gamma / gain / offset, contrast, saturation, tint.
 
 uniform float4x4 ViewProj;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 OpenFX contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 #include "ofx.h"
 
 /* Drop shadow / glow from the source's alpha. Glow = zero offset + bright color + spread.

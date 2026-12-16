@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 OpenFX contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 #pragma once
 
 #include <obs-module.h>

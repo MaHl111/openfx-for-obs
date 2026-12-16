@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 OpenFX contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Blurs: separable Gaussian/Box (Horizontal -> Vertical), single-pass Directional and Zoom,
 // plus a drop shadow / glow composite.
 // Horizontal: non-premultiplied in, premultiplied out. Vertical: premultiplied in, straight alpha out.
