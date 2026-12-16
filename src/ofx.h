@@ -31,12 +31,13 @@ static inline void ofx_pass_end(gs_texrender_t *tr)
 }
 
 /* libobs clears every effect param after each technique ends, so call this right before each blur pass. */
-static inline void ofx_blur_params(gs_effect_t *e, float radius, bool border, float texel_x, float texel_y)
+static inline void ofx_blur_params(gs_effect_t *e, float radius, bool border, bool box, float texel_x, float texel_y)
 {
 	struct vec2 texel;
 	vec2_set(&texel, texel_x, texel_y);
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "radius"), radius);
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "border"), border ? 1.0f : 0.0f);
+	gs_effect_set_float(gs_effect_get_param_by_name(e, "box"), box ? 1.0f : 0.0f);
 	gs_effect_set_vec2(gs_effect_get_param_by_name(e, "texel"), &texel);
 }
 

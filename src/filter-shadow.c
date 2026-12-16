@@ -108,7 +108,7 @@ static void shadow_render(void *data, gs_effect_t *unused)
 
 	if (!ofx_pass_begin(f->blur_tr, w, h))
 		return;
-	ofx_blur_params(e, f->radius, true, 1.0f / (float)w, 0.0f);
+	ofx_blur_params(e, f->radius, true, false, 1.0f / (float)w, 0.0f);
 	ofx_draw(src, e, "Horizontal", w, h);
 	ofx_pass_end(f->blur_tr);
 
@@ -118,7 +118,7 @@ static void shadow_render(void *data, gs_effect_t *unused)
 	else
 		vec4_from_rgba(&color, f->color);
 	struct vec2 v;
-	ofx_blur_params(e, f->radius, true, 0.0f, 1.0f / (float)h);
+	ofx_blur_params(e, f->radius, true, false, 0.0f, 1.0f / (float)h);
 	vec2_set(&v, f->offset_x / (float)w, f->offset_y / (float)h);
 	gs_effect_set_vec2(gs_effect_get_param_by_name(e, "shadow_offset"), &v);
 	gs_effect_set_vec4(gs_effect_get_param_by_name(e, "shadow_color"), &color);

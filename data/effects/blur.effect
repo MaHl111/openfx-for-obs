@@ -1,5 +1,7 @@
-// Separable Gaussian blur (Horizontal -> Vertical) plus a drop shadow / glow composite.
+// Blurs: separable Gaussian/Box (Horizontal -> Vertical), single-pass Directional and Zoom,
+// plus a drop shadow / glow composite.
 // Horizontal: non-premultiplied in, premultiplied out. Vertical: premultiplied in, straight alpha out.
+// Directional, Zoom, Pixelate, Triangles: non-premultiplied in, straight alpha out.
 
 uniform float4x4 ViewProj;
 uniform texture2d image;
@@ -7,6 +9,10 @@ uniform texture2d source;
 uniform float2 texel;       // one pixel step along the blur direction, in UV
 uniform float radius;       // blur radius in pixels (3 sigma)
 uniform float border;       // 1 = outside the image is transparent, 0 = clamp to edge
+uniform float box;          // 1 = equal weights (box), 0 = Gaussian weights
+uniform float2 center;      // zoom center, in UV
+uniform float strength;     // zoom: fraction of the way to the center the last sample reaches
+uniform float2 cell;        // mosaic cell size, in UV
 uniform float4 shadow_color;
 uniform float2 shadow_offset; // in UV
 uniform float spread;
@@ -59,7 +65,7 @@ float4 blur(float2 uv, float premultiply)
 		float d = float(i);
 		if (d > radius)
 			break;
-		float w = exp(-0.5 * d * d / (sigma * sigma));
+		float w = box > 0.5 ? 1.0 : exp(-0.5 * d * d / (sigma * sigma));
 		sum += (tap(uv + texel * d, premultiply) + tap(uv - texel * d, premultiply)) * w;
 		wsum += 2.0 * w;
 	}
@@ -75,6 +81,52 @@ float4 PSVertical(VertData v_in) : TARGET
 {
 	float4 c = blur(v_in.uv, 0.0);
 	return float4(c.rgb / max(c.a, 0.0001), c.a);
+}
+
+float4 PSDirectional(VertData v_in) : TARGET
+{
+	float4 c = blur(v_in.uv, 1.0);
+	return float4(c.rgb / max(c.a, 0.0001), c.a);
+}
+
+float4 PSZoom(VertData v_in) : TARGET
+{
+	float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+	for (int i = 0; i < 64; i++)
+		sum += tap(lerp(v_in.uv, center, strength * float(i) / 64.0), 1.0);
+	sum /= 64.0;
+	return float4(sum.rgb / max(sum.a, 0.0001), sum.a);
+}
+
+// Average of a 4x4 grid spanning `extent` around p, so a mosaic cell shows its area's color without flicker.
+float4 average(float2 p, float2 extent)
+{
+	float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+	for (int y = 0; y < 4; y++) {
+		for (int x = 0; x < 4; x++)
+			sum += tap(p + extent * ((float2(float(x), float(y)) + 0.5) / 4.0 - 0.5), 1.0);
+	}
+	sum /= 16.0;
+	return float4(sum.rgb / max(sum.a, 0.0001), sum.a);
+}
+
+float4 PSPixelate(VertData v_in) : TARGET
+{
+	return average((floor(v_in.uv / cell) + 0.5) * cell, cell);
+}
+
+float4 PSTriangles(VertData v_in) : TARGET
+{
+	float2 id = floor(v_in.uv / cell);
+	float2 f  = v_in.uv / cell - id;
+	// Flip the diagonal on every other cell so the triangles tile as a mosaic, not stripes.
+	bool flip = fmod(id.x + id.y, 2.0) > 0.5;
+	if (flip)
+		f.x = 1.0 - f.x;
+	float2 tri_center = f.x > f.y ? float2(2.0 / 3.0, 1.0 / 3.0) : float2(1.0 / 3.0, 2.0 / 3.0);
+	if (flip)
+		tri_center.x = 1.0 - tri_center.x;
+	return average((id + tri_center) * cell, cell / 3.0);
 }
 
 float4 PSShadow(VertData v_in) : TARGET
@@ -108,6 +160,42 @@ technique Vertical
 	{
 		vertex_shader = VSDefault(v_in);
 		pixel_shader  = PSVertical(v_in);
+	}
+}
+
+technique Directional
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDirectional(v_in);
+	}
+}
+
+technique Zoom
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSZoom(v_in);
+	}
+}
+
+technique Pixelate
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSPixelate(v_in);
+	}
+}
+
+technique Triangles
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSTriangles(v_in);
 	}
 }
 
