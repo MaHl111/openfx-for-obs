@@ -23,7 +23,7 @@ static void t3d_update(void *data, obs_data_t *s)
 {
 	struct t3d *f = data;
 	f->ortho = obs_data_get_int(s, "camera") == 1;
-	f->fov = (float)obs_data_get_double(s, "fov");
+	f->fov = ofx_get_float(s, "fov", 1.0, 179.0);
 	vec3_set(&f->pos, (float)obs_data_get_double(s, "pos_x") / 100.0f,
 		 (float)obs_data_get_double(s, "pos_y") / 100.0f, (float)obs_data_get_double(s, "pos_z") / 100.0f);
 	vec3_set(&f->rot, RAD((float)obs_data_get_double(s, "rot_x")), RAD((float)obs_data_get_double(s, "rot_y")),

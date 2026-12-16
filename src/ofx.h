@@ -27,6 +27,13 @@ static inline bool ofx_pass_begin(gs_texrender_t *tr, uint32_t w, uint32_t h)
 	return true;
 }
 
+/* Settings can arrive from obs-websocket or scene files, bypassing the slider limits: clamp to the slider range. */
+static inline float ofx_get_float(obs_data_t *s, const char *key, double lo, double hi)
+{
+	double v = obs_data_get_double(s, key);
+	return (float)(v < lo ? lo : v > hi ? hi : v);
+}
+
 static inline void ofx_pass_end(gs_texrender_t *tr)
 {
 	gs_blend_state_pop();

@@ -38,18 +38,18 @@ static void grade_update(void *data, obs_data_t *s)
 	struct grade *f = data;
 	for (size_t i = 0; i < WHEELS; i++) {
 		const struct wheel *w = &wheels[i];
-		float master = (float)(obs_data_get_double(s, w->key) * w->scale);
+		float master = ofx_get_float(s, w->key, w->min, w->max) * (float)w->scale;
 		float v[3];
 		for (size_t c = 0; c < 3; c++) {
 			char key[32];
 			snprintf(key, sizeof(key), "%s%s", w->key, channel_suffix[c]);
-			float ch = (float)(obs_data_get_double(s, key) * w->scale);
+			float ch = ofx_get_float(s, key, w->min, w->max) * (float)w->scale;
 			v[c] = w->multiply ? master * ch : master + ch;
 		}
 		vec3_set(&f->values[i], v[0], v[1], v[2]);
 	}
-	f->contrast = (float)obs_data_get_double(s, "contrast") / 100.0f;
-	f->saturation = (float)obs_data_get_double(s, "saturation") / 100.0f;
+	f->contrast = ofx_get_float(s, "contrast", 0.0, 400.0) / 100.0f;
+	f->saturation = ofx_get_float(s, "saturation", 0.0, 400.0) / 100.0f;
 	f->tint = (uint32_t)obs_data_get_int(s, "tint");
 }
 

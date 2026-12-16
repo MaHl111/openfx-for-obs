@@ -23,17 +23,19 @@ static const char *blur_name(void *unused)
 static void blur_update(void *data, obs_data_t *s)
 {
 	struct blur *f = data;
-	f->type = (enum blur_type)obs_data_get_int(s, "type");
-	f->radius = (float)obs_data_get_double(s, "radius");
+	long long type = obs_data_get_int(s, "type");
+	/* Unknown (e.g. from a newer version) or bad types render as Gaussian instead of indexing past techs[]. */
+	f->type = type >= BLUR_GAUSSIAN && type <= BLUR_TRIANGLES ? (enum blur_type)type : BLUR_GAUSSIAN;
+	f->radius = ofx_get_float(s, "radius", 0.0, 128.0);
 	f->angle = RAD((float)obs_data_get_double(s, "angle"));
-	f->strength = (float)obs_data_get_double(s, "strength") / 100.0f;
+	f->strength = ofx_get_float(s, "strength", 0.0, 100.0) / 100.0f;
 	f->center_x = (float)obs_data_get_double(s, "center_x") / 100.0f;
 	f->center_y = (float)obs_data_get_double(s, "center_y") / 100.0f;
-	f->cell_w = (float)obs_data_get_double(s, "cell_w");
+	f->cell_w = ofx_get_float(s, "cell_w", 1.0, 256.0);
 	/* Locked: height follows width, and is stored so unlocking starts from the same size. */
 	if (obs_data_get_bool(s, "cell_lock"))
 		obs_data_set_double(s, "cell_h", obs_data_get_double(s, "cell_w"));
-	f->cell_h = (float)obs_data_get_double(s, "cell_h");
+	f->cell_h = ofx_get_float(s, "cell_h", 1.0, 256.0);
 }
 
 static void *blur_create(obs_data_t *settings, obs_source_t *source)
