@@ -25,7 +25,7 @@ Blur.Type.Gaussian="Gaussovo"
 ## Rules
 
 1. Change only the text between the quotes. Keep the key, the `=` and both quotes.
-2. Keep `(OpenFX)` at the end of the four filter names (`Transform3D`, `Blur`, `ColorGrade`, `Shadow`). It tells users which filters come from this plugin.
+2. Keep `(OpenFX)` at the end of the five filter names (`Transform3D`, `Blur`, `ColorGrade`, `LayerEffects`, `Lens`). It tells users which filters come from this plugin.
 3. Keep the file in **UTF-8** encoding (the default on GitHub and in most editors).
 4. A straight double quote `"` inside a text ends it early. Use your language's typographic quotes (`„…“`, `«…»`), or write `\"`.
 5. Lines starting with `#` are comments; you don't need to copy or translate them.

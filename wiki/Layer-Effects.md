@@ -142,7 +142,7 @@ Used by the Outline (with **Gradient** on) and the Gradient Overlay. Every type 
 
 Effects outside the shape (drop shadow, glow, outside outline) need room, so the filter makes its output larger than your source, on each side by as much as the effects reach. OBS keeps a source's top-left corner in place, so your source shifts right and down by that amount, and shifts a little while you drag Softness, Offset or Width.
 
-To keep it in place, right-click the source in the scene → **Transform** → **Edit Transform** and set **Positional Alignment** to **Center**.
+To keep it in place, right-click the source in the scene → **Transform** → **Edit Transform** and set **Alignment** (*Positional Alignment* in older OBS versions) to **Center**.
 
 ## Keeping it light
 
