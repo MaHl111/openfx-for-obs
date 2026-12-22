@@ -50,7 +50,7 @@ Step-by-step guide with updating, uninstalling and troubleshooting: [Installing 
 ## CI / releases
 
 GitHub Actions checks formatting (clang-format 19, gersemi) on every push to `main` and every pull request. Windows, macOS and Linux are built for pull requests and tags, or by hand: Actions → Dispatch → Run workflow.
-Pushing a semver tag (e.g. `0.1.0`) builds and creates a draft GitHub release with the packages.
+Version tags look like `vX.X.X` (e.g. `v0.1.1`) and match `version` in `buildspec.json`. Pushing one builds all packages and creates a draft GitHub release with them. If you create the release and its tag on GitHub instead, the packages are added to that release.
 macOS signing/notarization is optional and only runs when the `MACOS_*` repository secrets are set.
 
 ## Translations
