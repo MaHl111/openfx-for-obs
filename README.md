@@ -57,7 +57,11 @@ OpenFX is translated by its users. To add or improve a language, see [Contributi
 
 ## License
 
-GPL-2.0-or-later, see [LICENSE](LICENSE).
+**OpenFX is free and always will be.** The project will never provide these files in exchange for money or any other monetary incentive: no paid versions, no paywalled features, no paid early access. If someone charged you for OpenFX, you paid for something you can download here for free.
+
+Donations and other direct support for the project are welcome, but never necessary. They are not rewarded with anything extra: supporters get the same files, features and access as everyone else.
+
+You may use, share and modify OpenFX under GPL-2.0-or-later, see [LICENSE](LICENSE). If you distribute it, modified or not, you must pass on the same freedoms and make the source code available. Please keep it free of charge too. That is a request, not an extra license condition: the GPL doesn't allow adding one.
 
 ## Credits
 
