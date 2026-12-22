@@ -1,4 +1,4 @@
-# Labels for pull requests, by changed files (actions/labeler v5). Missing labels are created on first use.
+# Labels for pull requests, by changed files (actions/labeler v7). Missing labels are created on first use.
 translation:
   - changed-files:
       - any-glob-to-any-file: data/locale/**
