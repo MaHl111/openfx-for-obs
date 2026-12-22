@@ -4,8 +4,8 @@ Thank you for helping translate **OpenFX for OBS**. Translations are plain text 
 
 ## How translations work
 
-- All texts the plugin shows in OBS live in [`data/locale/`](../data/locale/).
-- [`en-US.ini`](../data/locale/en-US.ini) is the English original and the **template** for every other language.
+- All texts the plugin shows in OBS live in [`data/locale/`](https://github.com/MaHl111/openfx-for-obs/tree/main/data/locale).
+- [`en-US.ini`](https://github.com/MaHl111/openfx-for-obs/blob/main/data/locale/en-US.ini) is the English original and the **template** for every other language.
 - Each language is one file named after its OBS locale code, for example `sk-SK.ini` (Slovak), `de-DE.ini` (German) or `pt-BR.ini` (Brazilian Portuguese).
 - OBS picks the file that matches the language set in **Settings → General → Language**.
 - Any line that is missing from a translation simply shows in English, so partial translations are welcome.
