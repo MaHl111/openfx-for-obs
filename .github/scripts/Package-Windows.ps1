@@ -53,6 +53,7 @@ function Package {
         ErrorAction = 'SilentlyContinue'
         Path = @(
             "${ProjectRoot}/release/${ProductName}-*-windows-*.zip"
+            "${ProjectRoot}/release/${ProductName}-*-windows-*.exe"
         )
     }
 
@@ -66,6 +67,22 @@ function Package {
         Verbose = ($Env:CI -ne $null)
     }
     Compress-Archive -Force @CompressArgs
+
+    Log-Group "Creating ${ProductName} installer..."
+    $IsccArgs = @(
+        '/Qp'
+        "/DName=${ProductName}"
+        "/DDisplayName=$($BuildSpec.displayName)"
+        "/DVersion=${ProductVersion}"
+        "/DPublisher=$($BuildSpec.author)"
+        "/DURL=$($BuildSpec.website)"
+        "/DSourceDir=${ProjectRoot}/release/${Configuration}"
+        "/O${ProjectRoot}/release"
+        "/F${OutputName}-installer"
+        "${ProjectRoot}/cmake/windows/resources/installer.iss"
+    )
+    # Inno Setup is preinstalled on GitHub's Windows runners, but not in PATH.
+    Invoke-External "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" @IsccArgs
     Log-Group
 }
 

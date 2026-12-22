@@ -38,7 +38,7 @@
     },
     "name": "openfx-for-obs",
     "displayName": "OpenFX",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "author": "OpenFX contributors",
     "website": "https://github.com/MaHl111",
     "email": "no-reply@crownseven.eu"

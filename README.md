@@ -39,7 +39,8 @@ cmake --preset ubuntu-x86_64 && cmake --build --preset ubuntu-x86_64
 
 ## Installing
 
-- **Windows:** extract the release zip into `C:\ProgramData\obs-studio\plugins\` so you get `...\plugins\openfx-for-obs\bin\64bit\openfx-for-obs.dll` and `...\plugins\openfx-for-obs\data\`.
+- **Windows:** close OBS and run `openfx-for-obs-*-windows-x64-installer.exe`. It isn't code-signed, so SmartScreen may warn: More info → Run anyway. Uninstall it from Windows Settings → Apps.
+  Without the installer: extract the release zip into `C:\ProgramData\obs-studio\plugins\` so you get `...\plugins\openfx-for-obs\bin\64bit\openfx-for-obs.dll` and `...\plugins\openfx-for-obs\data\`.
   For a local build, run `cmake --install build_x64 --config RelWithDebInfo --prefix C:\ProgramData\obs-studio\plugins` (elevated shell).
 - **macOS:** run the `.pkg` (unsigned builds: right-click → Open).
 - **Ubuntu:** `sudo apt install ./openfx-for-obs-*.deb`.

@@ -11,7 +11,7 @@ OpenFX is made by the OpenFX contributors and licensed under [GPL-2.0-or-later](
 
 ## Build system and tooling
 
-Not shipped with the plugin.
+Not shipped with the plugin, except where noted.
 
 | Software                                                                       | Authors                        | License                                                       | Use                                                                                 |
 | ------------------------------------------------------------------------------ | ------------------------------ | ------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -20,6 +20,7 @@ Not shipped with the plugin.
 | [CMake](https://cmake.org)                                                     | Kitware, Inc. and contributors | BSD-3-Clause                                                  | Build configuration.                                                                |
 | [clang-format](https://clang.llvm.org/docs/ClangFormat.html) (LLVM)            | LLVM Project contributors      | Apache-2.0 WITH LLVM-exception                                | C code formatting (CI check).                                                       |
 | [gersemi](https://github.com/BlankSpruce/gersemi)                              | Blank Spruce                   | MPL-2.0                                                       | CMake code formatting (CI check).                                                   |
+| [Inno Setup](https://jrsoftware.org/isinfo.php)                                | Jordan Russell, Martijn Laan   | Inno Setup License                                            | Builds the Windows installer; its setup and uninstall programs ship in it.          |
 | [action-gh-release](https://github.com/softprops/action-gh-release)            | softprops and contributors     | MIT                                                           | Creates the draft GitHub releases.                                                  |
 | [actions/\*](https://github.com/actions) (checkout, cache, labeler, artifacts) | GitHub, Inc. and contributors  | MIT                                                           | CI steps.                                                                           |
 | [GitHub Actions](https://github.com/features/actions)                          | GitHub, Inc.                   | Proprietary service                                           | Continuous integration and release builds.                                          |
