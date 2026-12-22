@@ -4,8 +4,8 @@ Thank you for helping translate **OpenFX for OBS**. Translations are plain text 
 
 ## How translations work
 
-- All texts the plugin shows in OBS live in [`data/locale/`](../data/locale/).
-- [`en-US.ini`](../data/locale/en-US.ini) is the English original and the **template** for every other language.
+- All texts the plugin shows in OBS live in [`data/locale/`](https://github.com/MaHl111/openfx-for-obs/tree/main/data/locale).
+- [`en-US.ini`](https://github.com/MaHl111/openfx-for-obs/blob/main/data/locale/en-US.ini) is the English original and the **template** for every other language.
 - Each language is one file named after its OBS locale code, for example `sk-SK.ini` (Slovak), `de-DE.ini` (German) or `pt-BR.ini` (Brazilian Portuguese).
 - OBS picks the file that matches the language set in **Settings → General → Language**.
 - Any line that is missing from a translation simply shows in English, so partial translations are welcome.
@@ -25,7 +25,7 @@ Blur.Type.Gaussian="Gaussovo"
 ## Rules
 
 1. Change only the text between the quotes. Keep the key, the `=` and both quotes.
-2. Keep `(OpenFX)` at the end of the four filter names (`Transform3D`, `Blur`, `ColorGrade`, `Shadow`). It tells users which filters come from this plugin.
+2. Keep `(OpenFX)` at the end of the five filter names (`Transform3D`, `Blur`, `ColorGrade`, `LayerEffects`, `Lens`). It tells users which filters come from this plugin.
 3. Keep the file in **UTF-8** encoding (the default on GitHub and in most editors).
 4. A straight double quote `"` inside a text ends it early. Use your language's typographic quotes (`„…“`, `«…»`), or write `\"`.
 5. Lines starting with `#` are comments; you don't need to copy or translate them.
