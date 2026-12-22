@@ -12,4 +12,4 @@
 - [ ] File is saved as UTF-8
 - [ ] (Optional) Checked in OBS with the language set in Settings → General
 
-Guide: `wiki/Contributing-Translations.md` in this repository.
+Guide: https://github.com/MaHl111/openfx-for-obs/wiki/Contributing-Translations

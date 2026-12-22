@@ -16,4 +16,4 @@ ci:
       - any-glob-to-any-file: .github/**
 docs:
   - changed-files:
-      - any-glob-to-any-file: ['**/*.md', wiki/**]
+      - any-glob-to-any-file: '**/*.md'

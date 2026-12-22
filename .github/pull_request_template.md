@@ -12,7 +12,7 @@
 - [ ] `fix` bug fix
 - [ ] `perf` faster, same result
 - [ ] `refactor` code change without behavior change
-- [ ] `docs` README, wiki
+- [ ] `docs` README, credits
 - [ ] `build` / `ci` CMake, buildspec, GitHub Actions
 - [ ] `chore` anything else
 
