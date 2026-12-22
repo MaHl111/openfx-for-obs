@@ -47,7 +47,7 @@ cmake --preset ubuntu-x86_64 && cmake --build --preset ubuntu-x86_64
 
 ## CI / releases
 
-GitHub Actions builds Windows, macOS and Linux on every push and pull request, and checks formatting (clang-format 19, gersemi).
+GitHub Actions checks formatting (clang-format 19, gersemi) on every push to `main` and every pull request. Windows, macOS and Linux are built for pull requests and tags, or by hand: Actions → Dispatch → Run workflow.
 Pushing a semver tag (e.g. `0.1.0`) builds and creates a draft GitHub release with the packages.
 macOS signing/notarization is optional and only runs when the `MACOS_*` repository secrets are set.
 
