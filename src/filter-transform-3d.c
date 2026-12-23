@@ -93,12 +93,17 @@ static obs_properties_t *t3d_properties(void *unused)
 	return p;
 }
 
-/* Output size: the source grown by Canvas Size, so a rotated or moved plane has room before it is cut off. */
-static void t3d_size(const struct t3d *f, uint32_t *w, uint32_t *h)
+/* Output size: the source grown by Canvas Size, so a rotated or moved plane has room before it is cut off.
+ * Returns the growth used: less than the setting where a side would pass Direct3D 11's texture limit. */
+static float t3d_size(const struct t3d *f, uint32_t *w, uint32_t *h)
 {
 	obs_source_t *target = obs_filter_get_target(f->self);
-	*w = target ? (uint32_t)roundf((float)obs_source_get_base_width(target) * f->canvas) : 0;
-	*h = target ? (uint32_t)roundf((float)obs_source_get_base_height(target) * f->canvas) : 0;
+	const float sw = target ? (float)obs_source_get_base_width(target) : 0.0f;
+	const float sh = target ? (float)obs_source_get_base_height(target) : 0.0f;
+	const float k = fminf(f->canvas, 16384.0f / fmaxf(fmaxf(sw, sh), 1.0f));
+	*w = (uint32_t)roundf(sw * k);
+	*h = (uint32_t)roundf(sh * k);
+	return k;
 }
 
 static uint32_t t3d_width(void *data)
@@ -120,7 +125,7 @@ static void t3d_render(void *data, gs_effect_t *unused)
 	UNUSED_PARAMETER(unused);
 	struct t3d *f = data;
 	uint32_t w, h;
-	t3d_size(f, &w, &h);
+	const float k = t3d_size(f, &w, &h);
 	if (!w || !h) {
 		obs_source_skip_video_filter(f->self);
 		return;
@@ -135,7 +140,6 @@ static void t3d_render(void *data, gs_effect_t *unused)
 	float aspect = (float)w / (float)h;
 	/* Camera distance chosen so an untransformed plane exactly fills the source's area at any FOV. A bigger
 	 * canvas widens the view around it (same distance, so the same perspective) instead of moving the camera. */
-	float k = f->canvas;
 	float dist = 1.0f / tanf(RAD(f->fov) * 0.5f);
 	if (f->ortho)
 		gs_ortho(-aspect * k, aspect * k, -k, k, -1000.0f, 1000.0f);
