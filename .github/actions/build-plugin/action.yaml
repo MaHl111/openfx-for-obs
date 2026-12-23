@@ -97,6 +97,8 @@ runs:
       run: |
         : Create Summary 📊
 
+        if (( ! ${+commands[ccache]} )) exit 0 # not installed on Intel macOS runners
+
         local -a ccache_data
         if (( ${+RUNNER_DEBUG} )) {
           setopt XTRACE
