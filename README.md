@@ -15,6 +15,14 @@ The name stands for both "Open Effects" (free and open source) and "OBS Effects"
 
 Add them via right-click on a source or scene → **Filters** → **+**.
 
+## Sources
+
+| Source | What it does |
+|--------|--------------|
+| **Audio Visualizer** | Up to four layers stacked in one source, each following its own audio source or output track. Bars, curve or waveform, straight or around a circle, with frequency range, smoothness, fill and gradients per layer. |
+
+Add it with **+** in the **Sources** dock.
+
 ## Building
 
 Uses the official [obs-plugintemplate](https://github.com/obsproject/obs-plugintemplate) build system; dependencies (OBS sources, obs-deps) are downloaded on first configure.

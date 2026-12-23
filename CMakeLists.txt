@@ -43,6 +43,7 @@ target_sources(
     src/filter-color-grade.c
     src/filter-sdf.c
     src/filter-lens.c
+    src/source-visualizer.c
 )
 
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})

@@ -12,6 +12,7 @@ extern struct obs_source_info ofx_blur;
 extern struct obs_source_info ofx_color_grade;
 extern struct obs_source_info ofx_sdf;
 extern struct obs_source_info ofx_lens;
+extern struct obs_source_info ofx_visualizer;
 
 /* Begin an offscreen pass at w x h in pixel space with blending off, so alpha is copied as-is. */
 static inline bool ofx_pass_begin(gs_texrender_t *tr, uint32_t w, uint32_t h)

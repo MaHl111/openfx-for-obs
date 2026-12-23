@@ -1,0 +1,160 @@
+// SPDX-FileCopyrightText: 2026 OpenFX contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// Audio visualizer. Layer: draws one layer (premultiplied) from a row of levels, blended over the layers below.
+// Draw: premultiplied in, straight alpha out.
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform texture2d levels;   // one row: bar heights 0..1, or curve / wave points -1..1
+uniform float level_width;  // texels in that row
+uniform float count;        // how many of them are used
+uniform float2 size;        // source size in pixels
+uniform float bars;         // 1 = bars, 0 = a line through the points
+uniform float circle;       // 1 = around a circle, 0 = straight
+uniform float base;         // baseline: y in pixels, or the circle's radius
+uniform float height;       // pixels at level 1
+uniform float direction;    // 0 up / outward, 1 down / inward, 2 both, 3 signed (wave)
+uniform float symmetric;    // 1 = lowest frequency in the middle, mirrored to both sides
+uniform float loop_closed;  // 1 = the end of the line joins its start (full circle)
+uniform float gap;          // fraction of a bar's slot left empty
+uniform float thickness;    // line width in pixels
+uniform float fill;         // 1 = fill between the line and the baseline
+uniform float gradient;     // 0 none, 1 by height, 2 along the baseline, 3 from baseline to tip, 4 by loudness
+uniform float grad_start;   // where the first color ends, 0..1
+uniform float grad_end;     // where the second color is reached
+uniform float grad_middle;  // middle color's place between the two, 0 = no middle color
+uniform float4 color;
+uniform float4 color_mid;
+uniform float4 color2;
+
+sampler_state def_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+sampler_state level_sampler {
+	Filter   = Point;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData v_out;
+	v_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	v_out.uv  = v_in.uv;
+	return v_out;
+}
+
+float level(float i)
+{
+	return levels.SampleLevel(level_sampler, float2((clamp(i, 0.0, count - 1.0) + 0.5) / level_width, 0.5), 0.0).r;
+}
+
+float4 PSLayer(VertData v_in) : TARGET
+{
+	// Unroll the shape: t runs 0..1 along the baseline (len pixels long here), h is the height above it.
+	float2 px = v_in.uv * size;
+	float t = v_in.uv.x;
+	float h = base - px.y;
+	float len = size.x;
+	if (circle > 0.5) {
+		float2 d = px - size * 0.5;
+		float r = length(d);
+		t = atan2(d.x, 0.0001 - d.y) / 6.2831853; // clockwise from the top
+		if (t < 0.0)
+			t += 1.0;
+		h = r - base;
+		len = 6.2831853 * max(r, 1.0);
+	}
+	if (symmetric > 0.5) {
+		t = abs(t * 2.0 - 1.0);
+		len *= 0.5;
+	}
+	if (direction > 1.5)
+		h = direction > 2.5 ? h : abs(h);
+	else if (direction > 0.5)
+		h = -h;
+
+	float cover = 0.0;
+	float top = 0.0; // height of the bar, curve or wave here, in pixels
+	if (bars > 0.5) {
+		float slot = t * count;
+		top = level(min(floor(slot), count - 1.0)) * height;
+		float side = (abs(frac(slot) - 0.5) - 0.5 * (1.0 - gap)) * len / count;
+		cover = (gap > 0.0 ? saturate(0.5 - side) : 1.0) * saturate(top - h + 0.5) * saturate(h + 0.5);
+	} else {
+		float x = t * (count - 1.0);
+		float seg = len / (count - 1.0); // at least 4 pixels, so 6 segments to each side reach the widest line
+		float first = floor(x);
+		float dist = 100000.0;
+		for (int i = -6; i <= 6; i++) {
+			float n = first + float(i);
+			if (loop_closed > 0.5 || (n >= 0.0 && n <= count - 2.0)) {
+				float k = loop_closed > 0.5 ? n - (count - 1.0) * floor(n / (count - 1.0)) : n;
+				float2 a = float2((n - x) * seg, level(k) * height - h);
+				float2 b = float2((n + 1.0 - x) * seg, level(k + 1.0) * height - h);
+				float2 ab = b - a;
+				float along = saturate(-dot(a, ab) / max(dot(ab, ab), 0.0001));
+				dist = min(dist, length(a + ab * along));
+			}
+		}
+		cover = saturate(thickness * 0.5 - dist + 0.5);
+		top = lerp(level(first), level(first + 1.0), x - first) * height;
+		float side = top < 0.0 ? -1.0 : 1.0;
+		cover = max(cover, fill * saturate(top * side - h * side + 0.5) * saturate(h * side + 0.5));
+	}
+
+	float mixing = 0.0;
+	if (gradient > 3.5)
+		mixing = abs(top) / max(height, 1.0);
+	else if (gradient > 2.5)
+		mixing = abs(h) / max(abs(top), 1.0);
+	else if (gradient > 1.5)
+		mixing = loop_closed > 0.5 ? 1.0 - abs(t * 2.0 - 1.0) : t; // there and back, no hard edge
+	else if (gradient > 0.5)
+		mixing = abs(h) / max(height, 1.0);
+	// Mix premultiplied, so a fade to a transparent color doesn't pull in its RGB.
+	float4 c1 = float4(color.rgb * color.a, color.a);
+	if (gradient < 0.5)
+		return c1 * cover;
+	float4 cm = float4(color_mid.rgb * color_mid.a, color_mid.a);
+	float4 c2 = float4(color2.rgb * color2.a, color2.a);
+	mixing = saturate((mixing - grad_start) / max(grad_end - grad_start, 0.0001));
+	float4 c = lerp(c1, c2, mixing);
+	if (grad_middle > 0.0)
+		c = mixing < grad_middle ? lerp(c1, cm, mixing / grad_middle)
+					 : lerp(cm, c2, (mixing - grad_middle) / (1.0 - grad_middle));
+	return c * cover;
+}
+
+float4 PSDraw(VertData v_in) : TARGET
+{
+	float4 c = image.Sample(def_sampler, v_in.uv);
+	return float4(c.rgb / max(c.a, 0.0001), c.a);
+}
+
+technique Layer
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSLayer(v_in);
+	}
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDraw(v_in);
+	}
+}
