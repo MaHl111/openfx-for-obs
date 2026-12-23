@@ -110,15 +110,17 @@ static inline void wave_run(const float *samples, size_t span, size_t blur, floa
 		shape[i] += (wave_point(sums, best, span, blur, i, count) - shape[i]) * blend;
 }
 
-/* Around a circle the last point meets the first: ease both ends into the height halfway between them. */
-static inline void close_loop(float *levels, int count)
+/* Around a circle the last point meets the first. Wave: ease both ends into the height halfway between them.
+ * Spectrum: raise the quieter end to a mirror image of the louder one, so the seam never looks muted. */
+static inline void close_loop(float *levels, int count, int wave)
 {
 	const float middle = (levels[0] + levels[count - 1]) * 0.5f;
 	const int ease = count / 8;
 	for (int i = 0; i < ease; i++) {
-		float k = 1.0f - (float)i / (float)ease;
+		float *a = &levels[i], *b = &levels[count - 1 - i];
+		float k = 1.0f - (float)i / (float)ease, meet = wave ? middle : fmaxf(*a, *b);
 		k = k * k * (3.0f - 2.0f * k);
-		levels[i] += (middle - levels[i]) * k;
-		levels[count - 1 - i] += (middle - levels[count - 1 - i]) * k;
+		*a += (meet - *a) * k;
+		*b += (meet - *b) * k;
 	}
 }

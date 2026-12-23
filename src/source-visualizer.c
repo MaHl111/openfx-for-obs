@@ -316,7 +316,7 @@ static void vis_tick(void *data, float seconds)
 		else
 			spectrum_levels(f, l, rate, seconds);
 		if (is_loop(&l->cfg))
-			close_loop(l->levels, l->count);
+			close_loop(l->levels, l->count, l->cfg.style == STYLE_WAVE);
 	}
 }
 

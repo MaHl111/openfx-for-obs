@@ -46,13 +46,19 @@ int main(void)
 	}
 	/* The band above the sample rate's limit must not read out of bounds. */
 	failed |= !(spectrum_band(&s, rate, 30000.0f, 40000.0f) < 0.01f);
-	float ring[64];
-	for (int i = 0; i < 64; i++)
-		ring[i] = 1.0f - (float)i / 63.0f;
-	close_loop(ring, 64);
-	int joined = fabsf(ring[0] - ring[63]) < 0.001f && fabsf(ring[1] - ring[62]) < 0.05f && ring[32] < 0.5f;
-	printf("%s circle ends meet\n", joined ? "ok  " : "FAIL");
-	failed |= !joined;
+	for (int wave = 0; wave < 2; wave++) {
+		float ring[64], before[64];
+		int joined = 1;
+		for (int i = 0; i < 64; i++)
+			before[i] = ring[i] = i == 0 ? 0.3f
+						     : 1.0f - (float)i / 63.0f; /* quiet first bar, loud second */
+		close_loop(ring, 64, wave);
+		for (int i = 0; i < 64; i++)
+			joined &= wave || ring[i] >= before[i]; /* a spectrum is never lowered */
+		joined &= fabsf(ring[0] - ring[63]) < 0.001f && ring[32] == before[32];
+		printf("%s circle ends meet (%s)\n", joined ? "ok  " : "FAIL", wave ? "wave" : "spectrum");
+		failed |= !joined;
+	}
 	float jitter = wave_jitter();
 	printf("%s wave jitter %.4f\n", jitter < 0.02f ? "ok  " : "FAIL", jitter);
 	return failed || !(jitter < 0.02f);
