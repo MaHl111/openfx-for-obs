@@ -6,6 +6,8 @@ if (( ! ${+commands[brew]} )) {
   return 2
 }
 
-brew bundle --file ${SCRIPT_HOME}/.Brewfile
+# Homebrew has no Intel binaries anymore and would compile everything for over an hour. GitHub's Intel image already
+# has cmake, jq and xcbeautify; ccache is optional.
+if [[ $(uname -m) == arm64 ]] brew bundle --file ${SCRIPT_HOME}/.Brewfile
 rehash
 log_group
