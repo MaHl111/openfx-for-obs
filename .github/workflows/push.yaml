@@ -3,9 +3,7 @@ run-name: ${{ github.ref_name }} push run 🚀
 on:
   push:
     branches:
-      - master
       - main
-      - 'release/**'
     tags:
       - '*'
 permissions:
@@ -13,7 +11,7 @@ permissions:
 jobs:
   check-format:
     name: Check Formatting 🔍
-    if: github.ref_name == 'master' || github.ref_name == 'main'
+    if: github.ref_name == 'main'
     uses: ./.github/workflows/check-format.yaml
     permissions:
       contents: read
@@ -35,37 +33,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Check Release Tag ☑️
-        id: check
-        run: |
-          : Check Release Tag ☑️
-          if [[ "${RUNNER_DEBUG}" ]]; then set -x; fi
-          shopt -s extglob
-
-          case "${GITHUB_REF_NAME}" in
-            v+([0-9]).+([0-9]).+([0-9]) )
-              echo 'validTag=true' >> $GITHUB_OUTPUT
-              echo 'prerelease=false' >> $GITHUB_OUTPUT
-              echo "version=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
-              ;;
-            v+([0-9]).+([0-9]).+([0-9])-@(beta|rc)*([0-9]) )
-              echo 'validTag=true' >> $GITHUB_OUTPUT
-              echo 'prerelease=true' >> $GITHUB_OUTPUT
-              echo "version=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
-              ;;
-            *)
-              echo "::error::No release created: tag '${GITHUB_REF_NAME}' is not vX.X.X (e.g. v0.1.1)."
-              exit 1
-              ;;
-          esac
-
       - name: Download Build Artifacts 📥
         uses: actions/download-artifact@v8
-        if: fromJSON(steps.check.outputs.validTag)
         id: download
 
       - name: Rename Files 🏷️
-        if: fromJSON(steps.check.outputs.validTag)
         run: |
           : Rename Files 🏷️
           if [[ "${RUNNER_DEBUG}" ]]; then set -x; fi
@@ -94,7 +66,6 @@ jobs:
           done
 
       - name: Generate Checksums 🪪
-        if: fromJSON(steps.check.outputs.validTag)
         run: |
           : Generate Checksums 🪪
           if [[ "${RUNNER_DEBUG}" ]]; then set -x; fi
@@ -106,16 +77,13 @@ jobs:
           done
 
       - name: Create Release 🛫
-        if: fromJSON(steps.check.outputs.validTag)
         id: create_release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           draft: true
-          prerelease: ${{ fromJSON(steps.check.outputs.prerelease) }}
-          tag_name: ${{ steps.check.outputs.version }}
-          name: ${{ needs.build-project.outputs.pluginName }} ${{ steps.check.outputs.version }}
-          body_path: ${{ github.workspace }}/CHECKSUMS.txt
-          append_body: true # keep the text of a release that was made by hand
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          tag_name: ${{ github.ref_name }}
+          name: ${{ needs.build-project.outputs.pluginName }} ${{ github.ref_name }}
           files: |
             ${{ github.workspace }}/*.exe
             ${{ github.workspace }}/*.zip
@@ -123,3 +91,4 @@ jobs:
             ${{ github.workspace }}/*.deb
             ${{ github.workspace }}/*.ddeb
             ${{ github.workspace }}/*.tar.xz
+            ${{ github.workspace }}/CHECKSUMS.txt

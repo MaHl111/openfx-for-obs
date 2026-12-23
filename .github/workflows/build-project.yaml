@@ -31,6 +31,14 @@ jobs:
           : Check Event Data ☑️
           if [[ "${RUNNER_DEBUG}" ]]; then set -x; fi
 
+          if [[ "${GITHUB_REF_TYPE}" == 'tag' ]]; then
+            version="$(jq -r '.version' buildspec.json)"
+            if [[ ! "${GITHUB_REF_NAME}" =~ ^v${version//./\\.}(-(beta|rc)[0-9]*)?$ ]]; then
+              echo "::error::Tag '${GITHUB_REF_NAME}' does not match version ${version} in buildspec.json: expected v${version}, v${version}-rc1 or v${version}-beta1."
+              exit 1
+            fi
+          fi
+
           case "${GITHUB_EVENT_NAME}" in
             pull_request)
               config_data=('codesign:false' 'notarize:false' 'package:false' 'config:RelWithDebInfo')
@@ -211,6 +219,9 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ matrix.os }}-ccache-x86_64-
 
+      - name: Test Audio Analysis 🎵
+        run: gcc -Isrc build-aux/test-spectrum.c -o "${RUNNER_TEMP}/test-spectrum" -lm && "${RUNNER_TEMP}/test-spectrum"
+
       - name: Build Plugin 🧱
         uses: ./.github/actions/build-plugin
         with:
@@ -276,6 +287,9 @@ jobs:
 
           "pluginName=${ProductName}" >> $env:GITHUB_OUTPUT
           "pluginVersion=${ProductVersion}" >> $env:GITHUB_OUTPUT
+
+      - name: Check Shaders 🎨
+        run: python build-aux/check-effects.py "data/effects/*.effect"
 
       - name: Build Plugin 🧱
         uses: ./.github/actions/build-plugin
