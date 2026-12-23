@@ -416,6 +416,19 @@ static bool add_audio_source(void *list, obs_source_t *source)
 	return true;
 }
 
+/* OBS replaces a saved value that isn't in the list with the first entry, so list a deleted source too. */
+static void keep_missing_source(obs_property_t *list, struct visualizer *f, int layer)
+{
+	obs_data_t *s = obs_source_get_settings(f->self);
+	const char *saved = obs_data_get_string(s, KEY(layer, "audio"));
+	size_t i = 0, count = obs_property_list_item_count(list);
+	while (i < count && strcmp(obs_property_list_item_string(list, i), saved) != 0)
+		i++;
+	if (i == count)
+		obs_property_list_add_string(list, obs_module_text("Visualizer.AudioMissing"), saved);
+	obs_data_release(s);
+}
+
 static void add_slider(obs_properties_t *p, int layer, int which)
 {
 	const struct slider *sl = &sliders[which];
@@ -425,9 +438,8 @@ static void add_slider(obs_properties_t *p, int layer, int which)
 				      sl->suffix);
 }
 
-static obs_properties_t *vis_properties(void *unused)
+static obs_properties_t *vis_properties(void *data)
 {
-	UNUSED_PARAMETER(unused);
 	static const char *const styles[] = {"Visualizer.Style.Bars", "Visualizer.Style.Curve",
 					     "Visualizer.Style.Wave"};
 	static const char *const shapes[] = {"Visualizer.Shape.Straight", "Visualizer.Shape.Circle"};
@@ -460,6 +472,8 @@ static obs_properties_t *vis_properties(void *unused)
 			obs_property_list_add_string(audio, label, value);
 		}
 		obs_enum_sources(add_audio_source, audio);
+		if (data)
+			keep_missing_source(audio, data, i);
 
 		add_list(g, i, "style", "Visualizer.Style", styles, STYLES, true);
 		add_list(g, i, "shape", "Visualizer.Shape", shapes, SHAPES, true);
@@ -532,16 +546,6 @@ static void set_float(gs_effect_t *e, const char *name, float v)
 	gs_effect_set_float(gs_effect_get_param_by_name(e, name), v);
 }
 
-static void set_color(gs_effect_t *e, const char *name, uint32_t rgba)
-{
-	struct vec4 v;
-	if (gs_get_linear_srgb())
-		vec4_from_rgba_srgb(&v, rgba);
-	else
-		vec4_from_rgba(&v, rgba);
-	gs_effect_set_vec4(gs_effect_get_param_by_name(e, name), &v);
-}
-
 static void layer_draw(struct visualizer *f, struct layer *l, uint32_t w, uint32_t h)
 {
 	const struct config *c = &l->cfg;
@@ -582,9 +586,9 @@ static void layer_draw(struct visualizer *f, struct layer *l, uint32_t w, uint32
 	set_float(e, "thickness", c->v[P_THICKNESS]);
 	set_float(e, "fill", c->fill ? 1.0f : 0.0f);
 	set_float(e, "gradient", (float)c->gradient);
-	set_color(e, "color", c->color);
-	set_color(e, "color_mid", c->color_mid);
-	set_color(e, "color2", c->color2);
+	ofx_set_color(e, "color", c->color, 1.0f);
+	ofx_set_color(e, "color_mid", c->color_mid, 1.0f);
+	ofx_set_color(e, "color2", c->color2, 1.0f);
 	set_float(e, "grad_start", c->v[P_START] / 100.0f);
 	set_float(e, "grad_end", c->v[P_END] / 100.0f);
 	set_float(e, "grad_middle", c->middle ? c->v[P_MIDDLE] / 100.0f : 0.0f);

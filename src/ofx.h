@@ -53,6 +53,18 @@ static inline void ofx_blur_params(gs_effect_t *e, float radius, bool border, bo
 	gs_effect_set_vec2(gs_effect_get_param_by_name(e, "texel"), &texel);
 }
 
+/* Pass a color from the properties to a shader, in the color space OBS renders in. */
+static inline void ofx_set_color(gs_effect_t *e, const char *name, uint32_t rgba, float opacity)
+{
+	struct vec4 c;
+	if (gs_get_linear_srgb())
+		vec4_from_rgba_srgb(&c, rgba);
+	else
+		vec4_from_rgba(&c, rgba);
+	c.w *= opacity;
+	gs_effect_set_vec4(gs_effect_get_param_by_name(e, name), &c);
+}
+
 /* Draw tex with effect/tech the way libobs' own filter path does, including linear sRGB handling. */
 static inline void ofx_draw(gs_texture_t *tex, gs_effect_t *effect, const char *tech, uint32_t w, uint32_t h)
 {

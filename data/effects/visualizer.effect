@@ -92,12 +92,14 @@ float4 PSLayer(VertData v_in) : TARGET
 		cover = (gap > 0.0 ? saturate(0.5 - side) : 1.0) * saturate(top - h + 0.5) * saturate(h + 0.5);
 	} else {
 		float x = t * (count - 1.0);
-		float seg = len / (count - 1.0); // at least 4 pixels, so 6 segments to each side reach the widest line
+		float seg = len / (count - 1.0); // 4 pixels or more, but shorter towards the center of a circle
+		float reach = thickness * 0.5 + 0.5;
 		float first = floor(x);
 		float dist = 100000.0;
-		for (int i = -6; i <= 6; i++) {
+		for (int i = -16; i <= 16; i++) {
 			float n = first + float(i);
-			if (loop_closed > 0.5 || (n >= 0.0 && n <= count - 2.0)) {
+			bool reaches = (abs(float(i)) - 1.0) * seg <= reach; // the rest can't touch this pixel
+			if (reaches && (loop_closed > 0.5 || (n >= 0.0 && n <= count - 2.0))) {
 				float k = loop_closed > 0.5 ? n - (count - 1.0) * floor(n / (count - 1.0)) : n;
 				float2 a = float2((n - x) * seg, level(k) * height - h);
 				float2 b = float2((n + 1.0 - x) * seg, level(k + 1.0) * height - h);

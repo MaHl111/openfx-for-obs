@@ -344,17 +344,6 @@ static bool flood_pass(struct sdf *f, gs_texrender_t *tr, const char *tech, gs_t
 	return true;
 }
 
-static void set_color(gs_effect_t *e, const char *name, uint32_t rgba, float opacity)
-{
-	struct vec4 c;
-	if (gs_get_linear_srgb())
-		vec4_from_rgba_srgb(&c, rgba);
-	else
-		vec4_from_rgba(&c, rgba);
-	c.w *= opacity;
-	gs_effect_set_vec4(gs_effect_get_param_by_name(e, name), &c);
-}
-
 /* Gradient direction as a unit vector in pixel space (y down), so the angle reads counter-clockwise on screen. */
 static void set_gradient(gs_effect_t *e, const char *prefix, const struct gradient *g)
 {
@@ -373,7 +362,7 @@ static void set_shadow(gs_effect_t *e, const char *prefix, const struct shadow_l
 	struct vec2 off;
 	vec2_set(&off, l->offset_x, l->offset_y);
 	key(k, sizeof(k), prefix, "color");
-	set_color(e, k, l->color, l->on ? l->opacity : 0.0f);
+	ofx_set_color(e, k, l->color, l->on ? l->opacity : 0.0f);
 	key(k, sizeof(k), prefix, "offset");
 	gs_effect_set_vec2(gs_effect_get_param_by_name(e, k), &off);
 	key(k, sizeof(k), prefix, "soft");
@@ -445,8 +434,8 @@ static void sdf_render(void *data, gs_effect_t *unused)
 	set_shadow(e, "outer", &f->outer);
 	set_shadow(e, "inner", &f->inner);
 	const float outline_alpha = outline_visible(f) ? f->outline_opacity : 0.0f;
-	set_color(e, "outline_color", f->outline_color, outline_alpha);
-	set_color(e, "outline_color2", f->outline_gradient ? f->outline_color2 : f->outline_color, outline_alpha);
+	ofx_set_color(e, "outline_color", f->outline_color, outline_alpha);
+	ofx_set_color(e, "outline_color2", f->outline_gradient ? f->outline_color2 : f->outline_color, outline_alpha);
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "outline_lo"), behind ? under : lo);
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "outline_hi"), hi);
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "outline_band_lo"), lo);
@@ -454,8 +443,8 @@ static void sdf_render(void *data, gs_effect_t *unused)
 	gs_effect_set_float(gs_effect_get_param_by_name(e, "outline_behind"), behind ? 1.0f : 0.0f);
 	set_gradient(e, "outline", &f->outline_grad);
 	const float overlay_alpha = f->overlay_on ? f->overlay_opacity : 0.0f;
-	set_color(e, "overlay_color", f->overlay_color, overlay_alpha);
-	set_color(e, "overlay_color2", f->overlay_color2, overlay_alpha);
+	ofx_set_color(e, "overlay_color", f->overlay_color, overlay_alpha);
+	ofx_set_color(e, "overlay_color2", f->overlay_color2, overlay_alpha);
 	set_gradient(e, "overlay", &f->overlay_grad);
 	ofx_draw(src, e, "Composite", w, h);
 }
